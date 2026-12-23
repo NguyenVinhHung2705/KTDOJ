@@ -1,0 +1,61 @@
+# Danh sách chức năng hệ thống luyện tập thuật toán
+
+1) Quản lý tài khoản và người dùng
+- Đăng ký tài khoản
+- Đăng nhập, đăng xuất
+- Khôi phục mật khẩu
+- Quản lý hồ sơ cá nhân
+- Xem hồ sơ người dùng khác
+
+2) Luyện tập và giải đề
+- Tìm kiếm, lọc và sắp xếp bài tập theo chủ đề, độ khó, tỷ lệ AC, trạng thái giải
+- Xem nội dung đề bài
+- Viết code trực tuyến
+- Chạy thử code với test mẫu hoặc test tự tạo
+- Nộp bài và chấm tự động (Online Judge)
+- Xem kết quả chấm và lịch sử nộp bài
+- Quản lý danh sách bài tập cá nhân
+- Xem gợi ý, lời giải và thảo luận bài tập
+
+3)  Thi đấu lập trình (Contest)
+- Tìm kiếm và xem thông tin cuộc thi
+- Đăng ký tham gia cuộc thi
+- Tạo và quản lý đội thi
+- Tham gia Contest cá nhân hoặc theo đội (ICPC)
+- Chấm điểm và xếp hạng theo thể thức cuộc thi
+- Xem bảng xếp hạng trực tiếp
+- Tham gia Virtual Contest
+- Xem kết quả và lịch sử thi đấu
+
+4) Trực quan hóa thuật toán và quá trình chạy code
+- Trực quan hóa thuật toán và cấu trúc dữ liệu có sẵn
+- Trực quan hóa code do người dùng viết
+- Chạy chương trình theo từng dòng code
+- Theo dõi giá trị biến, bộ nhớ và luồng thực thi
+- Điều khiển quá trình chạy (Play, Pause, Next, Previous, Breakpoint)
+
+5) Lộ trình học tập cá nhân
+- Đánh giá năng lực ban đầu
+- Xây dựng và quản lý lộ trình học tập
+- Học tập theo chủ đề thuật toán
+- Theo dõi tiến độ và đánh giá mức độ thành thạo
+- Phân tích điểm mạnh, điểm yếu và đề xuất bài tập phù hợp
+- Điều chỉnh lộ trình theo kết quả học tập
+
+6) Xếp hạng và thành tích
+- Xem bảng xếp hạng người dùng và đội thi
+- Tính, cập nhật và phân loại Rating
+- Theo dõi lịch sử và biểu đồ Rating
+- Thống kê kết quả luyện tập theo chủ đề, độ khó và tỷ lệ AC
+- Theo dõi hoạt động luyện tập (Activity Heatmap, Streak)
+
+7) Quản trị hệ thống
+- Quản lý tài khoản và phân quyền người dùng
+- Quản lý bài tập, danh mục và độ khó
+- Quản lý test case và cấu hình chấm bài
+- Quản lý cuộc thi, thí sinh và đội thi
+- Quản lý Judge Server và bài nộp
+- Quản lý nội dung học tập, lời giải và thảo luận
+- Quản lý tiêu chí đánh giá năng lực và lộ trình học tập
+- Thống kê, báo cáo và giám sát hệ thống
+- Quản lý cấu hình Online Judge
