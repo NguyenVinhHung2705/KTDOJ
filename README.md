@@ -35,5 +35,5 @@ KTDOJ dự kiến fork [VNOI Judge Server](https://github.com/VNOI-Admin/judge-s
 
 ## Tài liệu dự án
 
-- [Yêu cầu sản phẩm](PRD-ten_du_an.md) trình bày đối tượng sử dụng, mục tiêu và tiêu chí hoàn thành của từng nhóm chức năng.
+- [Yêu cầu sản phẩm](PRD-KTDOJ.md) trình bày đối tượng sử dụng, mục tiêu và tiêu chí hoàn thành của từng nhóm chức năng.
 - [Đặc tả chức năng](Danh_sach_chuc_nang.md) mô tả 70 ca sử dụng, phân quyền, quy tắc chấm điểm và tiêu chí nghiệm thu.

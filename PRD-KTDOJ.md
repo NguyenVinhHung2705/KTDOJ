@@ -18,24 +18,23 @@
 
 **Persona chính:**
 
-- Tên / độ tuổi / nghề nghiệp: Chưa có persona khảo sát. Đối tượng chính là người mới học thuật toán, sinh viên học cấu trúc dữ liệu và giải thuật, sinh viên và đội luyện ICPC.
+- Tên / độ tuổi / nghề nghiệp: Người mới học thuật toán, sinh viên học cấu trúc dữ liệu và giải thuật, sinh viên và đội tuyển luyện ICPC. Tên và độ tuổi cụ thể chờ khảo sát C-01.
 - Họ đang làm gì hàng ngày: Công việc dự kiến gồm học theo chủ đề, viết và sửa chương trình, luyện bài và tham gia thi; cần xác minh qua khảo sát.
 - Nỗi đau cụ thể: Khó hiểu nguyên nhân sai, diễn biến thực thi, phần kiến thức còn thiếu và bài nên luyện tiếp.
-- Họ dùng tool nào hiện tại: Chưa có dữ liệu khảo sát. Giảng viên/người biên soạn, quản trị viên và người vận hành Judge là các nhóm hỗ trợ nội dung và vận hành.
+- Họ dùng tool nào hiện tại: Chưa có dữ liệu khảo sát.
+
+Giảng viên và người biên soạn chuẩn bị bài tập, bộ kiểm thử và nội dung học. Quản trị viên quản lý tài khoản và phân quyền. Người vận hành phụ trách máy chấm và hàng đợi.
 
 ---
 
 ## ③ Features & User Stories
 
-> Mỗi feature gồm: Tên · Story · Done khi
+> Bảy nhóm chức năng dưới đây thuộc phạm vi [đặc tả](Danh_sach_chuc_nang.md). Phạm vi MVP và mức ưu tiên của từng nhóm chưa được xác nhận.
 
 ---
 
-### 🟢 MUST (bắt buộc có trong MVP)
 
-Chưa chốt phạm vi MVP hoặc phân loại ưu tiên. Bảy feature dưới đây giữ nguyên phạm vi trong đặc tả, chưa xác nhận việc phân vào MUST/SHOULD/NICE TO HAVE.
-
-#### Feature 1: Tài khoản và người dùng
+### Feature 1: Tài khoản và người dùng
 
 **Story:** Là người học, tôi muốn đăng ký, đăng nhập và quản lý hồ sơ để lưu kết quả luyện tập.
 
@@ -48,7 +47,7 @@ Chưa chốt phạm vi MVP hoặc phân loại ưu tiên. Bảy feature dưới 
 
 ---
 
-#### Feature 2: Luyện tập và giải bài
+### Feature 2: Luyện tập và giải bài
 
 **Story:** Là người học, tôi muốn tìm bài, thử chương trình và nhận kết quả chấm để sửa lời giải và luyện tiếp.
 
@@ -56,28 +55,31 @@ Chưa chốt phạm vi MVP hoặc phân loại ưu tiên. Bảy feature dưới 
 
 - ✅ Tìm, lọc, sắp xếp và chọn bài ngẫu nhiên; xem đề, ví dụ, nguồn, điểm, giới hạn theo ngôn ngữ, kiểu vào/ra và xem/tải PDF.
 - ✅ Soạn mã trực tuyến, chọn runtime, chạy test mẫu hoặc đầu vào tự tạo; lỗi gửi giữ bản soạn. Chạy thử không tính điểm hoặc AC.
-- ✅ Nộp code hoặc tệp theo runtime, nhận mã sau khi lưu bền vững; bản đã nhận bất biến. Gửi lại cùng mã yêu cầu và nội dung trả cùng bài nộp; khác nội dung báo xung đột.
+- ✅ Nhận mã bài nộp sau khi hệ thống lưu thành công mã nguồn hoặc tệp gốc. Nội dung đã nhận không thay đổi khi người học sửa bản soạn.
+- ✅ Với cùng người gửi, ngữ cảnh luyện tập hoặc dự thi và mã yêu cầu, gửi lại cùng nội dung trả về mã bài nộp cũ. Nếu nội dung khác, hệ thống báo xung đột và không tạo thêm bài. Lần nộp mới dùng mã yêu cầu mới.
 - ✅ Kết quả tách trạng thái xử lý, verdict, điểm đạt/tối đa và tài nguyên. Test/batch/checker, điểm phần và lỗi hệ thống tuân quy tắc chấm; thiếu cấu hình an toàn thì không chạy.
 - ✅ Có lịch sử, code theo quyền, bài nộp công khai/tốt nhất, so sánh code, danh sách cá nhân, gợi ý/lời giải và thảo luận. Người được cấp quyền gửi đề xuất bài/nhãn, sửa bản cần bổ sung và xem kết quả duyệt.
 - ❌ Không coi điểm phần là AC, lộ test còn ẩn cho người không có quyền hoặc tự công bố đề xuất chưa duyệt.
 
 ---
 
-#### Feature 3: Thi đấu lập trình
+### Feature 3: Thi đấu lập trình
 
 **Story:** Là thí sinh hoặc thành viên đội, tôi muốn tham gia cuộc thi theo điều lệ rõ ràng để đánh giá kết quả thi đấu.
 
 **Done khi:**
 
-- ✅ Có tìm kiếm, lịch thi, điều lệ, đăng ký cá nhân/đội, tạo đội, mời/phản hồi/rời đội theo chính sách; chỉ đăng ký được chấp nhận mới có quyền thi.
-- ✅ Thi cá nhân hoặc đội theo snapshot đội hình đã chốt. Hạn nộp xét giờ nhận máy chủ trong khoảng từ lúc bắt đầu đến trước lúc kết thúc; bài nhận trước hạn vẫn được chấm sau hết giờ.
-- ✅ Tính điểm/phạt/phá hòa theo ICPC, IOI hoặc VNOJ đã cấu hình; có bảng trực tiếp, freeze/unfreeze và lịch sử kết quả. Mọi đường xem/tải/xuất cùng tuân mức công bố.
-- ✅ Thi ảo có phiên, thời gian và bảng điểm riêng; vào lại không tăng thời gian. Có thông báo/đính chính; chốt/hủy và xử lý AB/SC hoặc kỳ đã rated chỉ thực hiện khi đủ chính sách.
+- ✅ Thí sinh tra cứu lịch, điều lệ, thông báo và đính chính. Cá nhân hoặc đội trưởng đăng ký theo điều lệ. Chỉ đăng ký đã được chấp nhận mới cấp quyền dự thi.
+- ✅ Người học có thể tạo đội, mời, phản hồi lời mời và rời đội theo C-03. Đội hình dự thi được chốt khi bắt đầu thi. Chỉ thành viên có quyền trong đội hình đó mới được nộp cho đội.
+- ✅ Máy chủ tính thời hạn từ lúc bắt đầu đến ngay trước lúc kết thúc. Bài nhận đúng giờ kết thúc không được tính điểm. Bài nhận trước hạn vẫn được chấm sau khi hết giờ.
+- ✅ ICPC và VNOJ lấy điểm tốt nhất mỗi bài, áp dụng phạt và phá hòa theo điều lệ đã công bố. IOI cộng điểm tốt nhất của từng nhóm test qua các lần nộp. Chỉ mở thi IOI sau khi kiểm chứng cách quy đổi điểm nhóm và xử lý test không thuộc nhóm theo C-05.
+- ✅ Bảng điểm trực tiếp và lịch sử thi tuân theo quyền công bố. Khi đóng băng bảng điểm, hệ thống vẫn chấm bài và giữ kín kết quả bị khóa trên mọi kênh cho đến khi mở lại. Chưa chốt kết quả nếu còn lượt hủy (AB) hoặc test bỏ qua (SC) cần xử lý theo C-03.
+- ✅ Thi ảo dùng đồng hồ, bài nộp và bảng điểm riêng. Vào lại phiên không gia hạn thời gian. Điều kiện tham gia, số phiên và thời lượng chờ xác nhận tại C-04.
 - ❌ Thi ảo không thay bảng điểm hoặc Rating chính thức; thay đội hiện tại không sửa đội hình lịch sử.
 
 ---
 
-#### Feature 4: Trực quan hóa thuật toán và mã nguồn
+### Feature 4: Trực quan hóa thuật toán và mã nguồn
 
 **Story:** Là người học, tôi muốn quan sát từng bước thực thi để hiểu luồng chạy và sự thay đổi dữ liệu.
 
@@ -91,7 +93,7 @@ Chưa chốt phạm vi MVP hoặc phân loại ưu tiên. Bảy feature dưới 
 
 ---
 
-#### Feature 5: Lộ trình học tập cá nhân
+### Feature 5: Lộ trình học tập cá nhân
 
 **Story:** Là người học, tôi muốn biết năng lực hiện tại và nội dung nên học tiếp để cải thiện kết quả có định hướng.
 
@@ -105,21 +107,22 @@ Chưa chốt phạm vi MVP hoặc phân loại ưu tiên. Bảy feature dưới 
 
 ---
 
-#### Feature 6: Xếp hạng và thành tích
+### Feature 6: Xếp hạng và thành tích
 
 **Story:** Là người học, tôi muốn xem thành tích luyện tập và thi đấu để theo dõi tiến bộ.
 
 **Done khi:**
 
 - ✅ Có bảng cá nhân theo Rating, PP, số bài đã giải và bảng đội theo kết quả cuộc thi; hiển thị rõ tiêu chí và thời điểm cập nhật.
-- ✅ Rating cá nhân được tính/cập nhật/phân loại theo thuật toán tham chiếu trong đặc tả; bảng lịch sử và biểu đồ cùng dữ liệu. Chưa có Rating hiển thị đúng trạng thái.
+- ✅ Chỉ cập nhật Rating cho thí sinh cá nhân đủ điều kiện khi cuộc thi có tính Rating đã chốt kết quả. Nếu chưa có chính sách C-06, yêu cầu hủy kỳ đã tính Rating phải chờ xử lý.
+- ✅ Tính và phân loại Rating theo mục 3.5 của đặc tả. Bảng lịch sử và biểu đồ hiển thị cùng giá trị theo từng kỳ. Hồ sơ chưa có lịch sử hiển thị “Chưa có Rating”.
 - ✅ Có thống kê theo chủ đề/độ khó, tỷ lệ AC, cơ cấu PP, Heatmap và Streak. Bài AC nhiều lần không tăng số bài phân biệt; PP chỉ tính phạm vi bài công khai; mẫu số tỷ lệ AC theo đặc tả.
 - ✅ Chấm lại/đổi công bố tính lại dữ liệu phụ thuộc và chuỗi Rating khi liên quan. Heatmap/Streak chỉ công bố sau khi C-11 chốt sự kiện, ngày và múi giờ.
 - ❌ Không có Rating đội hoặc cộng Rating thành viên thành Rating đội.
 
 ---
 
-#### Feature 7: Biên soạn và quản trị
+### Feature 7: Biên soạn và quản trị
 
 **Story:** Là người biên soạn, quản trị hoặc vận hành, tôi muốn quản lý nội dung và hệ thống theo quyền để duy trì dữ liệu và kết quả nhất quán.
 
@@ -132,6 +135,12 @@ Chưa chốt phạm vi MVP hoặc phân loại ưu tiên. Bảy feature dưới 
 - ✅ Giám sát Judge/hàng đợi/runtime, cấu hình giới hạn và xử lý chấm lại. Worker hết quyền không ghi kết quả; chỉ công bố khi điểm, PP, contest, Rating, thống kê và tiến độ liên quan cùng thế hệ.
 - ✅ Có báo cáo/nhật ký, trạng thái máy chấm công khai và xuất CSV/bài nộp theo quyền. Export không vượt freeze, lộ code/PII ngoài quyền hoặc kích hoạt công thức từ văn bản CSV.
 - ❌ Không thêm Organizations, blog hoặc ticket hỗ trợ; biên soạn/vận hành không tự có mọi quyền quản trị.
+
+---
+
+### 🟢 MUST (bắt buộc có trong MVP)
+
+Chưa xác định chức năng bắt buộc cho bản MVP.
 
 ---
 
@@ -149,6 +158,8 @@ Chưa có hạng mục được xác nhận.
 
 ## ④ Tech Stack
 
+Các công nghệ dưới đây là phương án dự kiến cho KTDOJ.
+
 | Layer | Tech | Lý do chọn |
 |---|---|---|
 | Frontend | React, TypeScript, Vite | Xây dựng trình soạn mã, bảng điểm trực tiếp và giao diện phát lại từng bước chạy. |
@@ -161,11 +172,13 @@ Chưa có hạng mục được xác nhận.
 
 ## ⑤ Integration Points
 
-### Judge và môi trường thực thi nội bộ
+### VNOI Judge Server và Judge Bridge
 
-1. Bài nộp đã lưu được giao cho worker xác thực, kèm mã lượt và manifest phiên bản.
-2. Worker biên dịch/chạy/checker trong sandbox có giới hạn, trả trạng thái và kết quả.
-3. Hệ thống chỉ nhận kết quả đúng lượt/quyền xử lý; retry hữu hạn, lỗi giữ bài và kết quả hợp lệ trước, công bố dữ liệu phụ thuộc nhất quán.
+KTDOJ dự kiến fork [VNOI Judge Server](https://github.com/VNOI-Admin/judge-server) để triển khai máy chấm riêng. Judge Bridge kết nối máy chấm với backend của KTDOJ.
+
+1. Sau khi lưu bài nộp, backend tạo lượt chấm. Judge Bridge xác thực máy chấm và chuyển yêu cầu kèm mã lượt và phiên bản bộ chấm.
+2. Máy chấm biên dịch, chạy chương trình và kiểm tra đầu ra trong môi trường cách ly theo giới hạn C-02 và C-10. Judge Bridge chuyển trạng thái và kết quả về backend.
+3. Backend chỉ nhận kết quả khớp lượt, phiên bản và máy chấm còn quyền xử lý. Khi mất kết nối, hệ thống giữ bài và tạo lượt thử lại theo giới hạn C-10. Khi chấm lại, chỉ thay kết quả cũ sau khi tính xong các số liệu liên quan.
 
 ❌ Không xử lý: Thực thi khi chưa có hồ sơ an toàn hoặc âm thầm thay runtime của bài đã nhận.
 
@@ -191,7 +204,7 @@ Chưa có hạng mục được xác nhận.
 2. Xem trước rồi nhập vào nháp; kiểm chứng test/checker trước công bố.
 3. PDF/CSV/gói bài nộp được xuất đúng phiên bản, quyền và mức công bố; lỗi không trả tệp dở như hoàn tất.
 
-❌ Không xử lý: Tự công bố gói vừa nhập hoặc xuất dữ liệu ngoài quyền. VNOJ là nguồn tham chiếu, không mặc định là API tích hợp.
+❌ Không xử lý: Tự công bố gói vừa nhập hoặc xuất dữ liệu ngoài quyền.
 
 ---
 
@@ -210,7 +223,8 @@ Chưa có hạng mục được xác nhận.
 | Tình huống | Hành vi mong muốn |
 |---|---|
 | User nhập sai form | Báo lỗi theo trường, giữ dữ liệu không nhạy cảm; không ghi thành công một phần |
-| Mất mạng giữa chừng | Giữ bản soạn hoặc cảnh báo trước mất; bài đã xác nhận vẫn tra được, gửi lại cùng yêu cầu không tạo trùng |
+| Mất mạng khi chạy thử hoặc nộp bài | Giữ nguyên bản soạn. Nếu mất phản hồi, cho phép tra cứu lịch sử và gửi lại cùng yêu cầu mà không tạo bài trùng. Chỉ báo đã nhận sau khi máy chủ xác nhận lưu thành công. |
+| Tải lại trang hoặc mở nhiều thẻ | Khôi phục bản soạn hoặc cảnh báo trước khi thao tác có thể làm mất nội dung. |
 | File upload quá lớn | Từ chối theo giới hạn đã duyệt, không ghi tệp dở hoặc chạy nội dung tải lên |
 | Session hết hạn | Yêu cầu đăng nhập lại; không xóa bài đã nhận hoặc bản soạn đang có |
 | API bên thứ 3 lỗi | Nếu dùng dịch vụ gửi mã, ghi lỗi/trạng thái thực tế; không báo đã đổi mật khẩu hoặc lộ tài khoản |
@@ -229,11 +243,11 @@ Chưa có hạng mục được xác nhận.
 
 ## ⑧ Success Metrics
 
-- **Tuần 1:** Chưa xác định mốc bắt đầu và chỉ số được xác nhận.
-- **Tháng 1:** Chưa có ngưỡng mục tiêu hoặc kế hoạch đo được duyệt.
-- **Tháng 3:** Chưa có thời gian theo dõi và kết quả thực nghiệm.
+Các mốc dưới đây là đề xuất cho đợt thử nghiệm. Ngày bắt đầu, số người tham gia và ngưỡng mục tiêu chưa được xác nhận.
 
-Các chỉ số cần thống nhất gồm hoàn thành luồng luyện bài, độ đúng chấm/điểm/Rating/PP/trace, hiệu quả lộ trình và p95/thông lượng/phục hồi. Đánh giá UX theo C-01/NFR-10; không dùng số dự kiến như kết quả đã đo.
+- **Tuần 1:** Đo tỷ lệ người hoàn thành các bước tìm bài, đọc đề, chạy thử, nộp bài và giải thích kết quả trên tổng số người tham gia. Ghi thời gian và lỗi thao tác riêng cho từng nhóm người học theo C-01 và NFR-10.
+- **Tháng 1:** Đối chiếu kết quả chấm, điểm thi, Rating và PP với bộ kiểm thử chuẩn. Báo số ca khớp trên tổng số ca đã chạy cho từng loại. Đo thời gian p95 từng công đoạn, số bài hoàn tất mỗi phút và số bài bị mất hoặc trùng sau phục hồi theo C-10.
+- **Tháng 3:** So sánh các bước thực thi với bản ghi chuẩn theo C-08. Đo riêng mức thay đổi điểm giải thích chương trình khi dùng công cụ trực quan hóa và điểm đánh giá theo chủ đề khi học theo lộ trình. So sánh kết quả trước và sau với phương pháp học đối chứng trên bộ bài độc lập theo C-07 và C-12.
 
 ---
 
@@ -244,13 +258,12 @@ Các chỉ số cần thống nhất gồm hoàn thành luồng luyện bài, đ
 - Budget: Chưa được cung cấp.
 - Timeline: Chưa có thời hạn phát hành và lịch thực nghiệm được xác nhận.
 - Team size: Chưa được cung cấp.
-- Tech constraints: Chưa chọn stack, runtime, mô hình học hoặc phạm vi trace. C-02/C-10 chặn thực thi thiếu hồ sơ an toàn; C-07/C-08 chặn phần mô hình/trace phụ thuộc. Các chính sách và dữ liệu còn mở theo [Danh_sach_chuc_nang.md](Danh_sach_chuc_nang.md).
+- Tech constraints: Công nghệ trong mục ④ là phương án dự kiến. Máy chấm chỉ được chạy khi có cấu hình môi trường và giới hạn tài nguyên theo C-02 và C-10. Mô hình học cá nhân và phạm vi trực quan hóa mã nguồn còn chờ C-07 và C-08 theo [đặc tả chức năng](Danh_sach_chuc_nang.md).
 
 **Assumptions (giả định):**
 
 - Hai nhóm học giải thuật và luyện ICPC có nhu cầu với quy trình tích hợp; cần khảo sát C-01 để xác minh.
 - Có thể chuẩn bị ngân hàng bài/test/lời giải và dữ liệu đánh giá có quyền sử dụng; C-12 chưa có bằng chứng thực tế.
-- Các phần chưa xác định tiếp tục chờ quyết định; bản PRD theo [PRD-template.md](PRD-template.md) không tự phê duyệt MVP, công nghệ hoặc chỉ tiêu.
 
 ---
 
@@ -259,5 +272,6 @@ Các chỉ số cần thống nhất gồm hoàn thành luồng luyện bài, đ
 | Ngày | Thay đổi | Người cập nhật |
 |---|---|---|
 | 21/12/2026 | Tạo bản dự thảo PRD | Chưa ghi nhận trong bản đầu |
-| 21/12/2026 | v1.1 — Rà soát và bổ sung truy vết | Codex |
-| 23/12/2026 | v1.2 — Viết gọn lại theo đúng mục và trường của PRD-template.md, giữ bảy nhóm chức năng | Codex |
+| 21/12/2026 | v1.1 — Rà soát và bổ sung truy vết | NguyenVinhHung2705 |
+| 23/12/2026 | v1.2 — Viết gọn lại theo đúng mục và trường của PRD-template.md, giữ bảy nhóm chức năng | NguyenVinhHung2705 |
+| 23/12/2026 | v1.3 — Cập nhật công nghệ dự kiến và kế hoạch fork VNOI Judge Server. Làm rõ phạm vi MVP, điều kiện nộp bài, luật thi và cách đo hiệu quả. | Chờ xác nhận |
