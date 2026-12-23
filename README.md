@@ -4,7 +4,22 @@ KTDOJ là đồ án tốt nghiệp về nền tảng web dành cho người mớ
 
 Mục tiêu của KTDOJ là giúp người học hiểu cách chương trình thực thi và biết nên luyện gì tiếp sau mỗi lần nộp bài.
 
-**Trạng thái dự án** — Dự án đang ở giai đoạn đặc tả và lựa chọn công nghệ. Kho tài liệu hiện chưa có mã nguồn ứng dụng hoặc bản chạy thử.
+**Trạng thái dự án** — Bản khởi tạo đã có giao diện kiểm tra kết nối, API Django và PostgreSQL. Các chức năng luyện tập, thi đấu và chấm bài dưới đây đang ở giai đoạn đặc tả.
+
+## Chạy thử trên máy
+
+Cần Docker Compose và uv. Từ thư mục gốc của dự án, chạy
+
+```sh
+uv run scripts/init_env.py
+docker compose up -d --build --wait
+```
+
+Tệp `.env` được tạo một lần với khóa Django và mật khẩu PostgreSQL riêng. Nếu máy đã có Python 3, có thể dùng `python scripts/init_env.py` thay cho lệnh uv.
+
+Mở [KTDOJ](http://127.0.0.1:8080/) để kiểm tra kết nối. Nginx chuyển yêu cầu [kiểm tra API](http://127.0.0.1:8080/api/health/) đến Django. API trả về `{"status":"ok"}` khi truy vấn PostgreSQL thành công. Có thể đổi `WEB_PORT` trong `.env` nếu cổng 8080 đang bận.
+
+Chạy kiểm thử bằng `docker compose exec backend python manage.py test tests`. Dừng các dịch vụ bằng `docker compose down`. Dữ liệu PostgreSQL được giữ trong Docker volume.
 
 ## Hành trình luyện bài
 
@@ -27,13 +42,17 @@ Hai chức năng được thiết kế để hỗ trợ người học sau bư�
 | Xếp hạng và thành tích | Theo dõi Rating cá nhân, điểm luyện tập (PP), số bài đã giải và chuỗi ngày luyện tập. |
 | Biên soạn và quản trị | Quản lý bài tập, bộ kiểm thử, cuộc thi, nội dung học, quyền truy cập và máy chấm. |
 
-## Công nghệ dự kiến
+## Kiến trúc và công nghệ
 
-Ứng dụng web dự kiến dùng React, TypeScript và Vite cho giao diện. Backend sử dụng Python với Django REST Framework, lưu dữ liệu trong PostgreSQL và quản lý phiên đăng nhập bằng Django Authentication. Phương án triển khai dự kiến sử dụng Ubuntu Server, Docker Compose và Nginx.
+KTDOJ tổ chức giao diện và backend trong cùng một kho Git. Backend là một ứng dụng Django gồm 10 mô-đun nghiệp vụ dùng chung PostgreSQL. Judge Bridge và máy chấm chạy thành các tiến trình riêng.
 
-KTDOJ dự kiến fork [VNOI Judge Server](https://github.com/VNOI-Admin/judge-server) để biên dịch, chạy chương trình trong môi trường cách ly và chấm theo bộ kiểm thử. Judge Bridge kết nối backend với máy chấm, chuyển yêu cầu chấm và nhận kết quả. Phạm vi ngôn ngữ hỗ trợ chấm bài và phạm vi trực quan hóa sẽ được xác định riêng.
+Giao diện dùng React, TypeScript và Vite. Backend cung cấp API qua Django REST Framework và quản lý phiên bằng Django Authentication. Hệ thống dự kiến triển khai trên Ubuntu Server với Docker Compose và Nginx.
+
+Submodule `judge-server/` hiện trỏ đến [bản fork của KTDOJ](https://github.com/NguyenVinhHung2705/judge-server), tách từ [VNOI Judge Server](https://github.com/VNOI-Admin/judge-server). Khi cần đọc mã máy chấm sau khi clone, chạy `git submodule update --init judge-server`. Bản chạy thử chưa khởi động Judge Bridge hoặc máy chấm.
 
 ## Tài liệu dự án
 
+- [Kiến trúc hệ thống](docs/architecture.md) mô tả cấu trúc thư mục, trách nhiệm của từng mô-đun và luồng chấm bài.
+- [Cách máy chấm hoạt động](docs/judge-server.md) giải thích luồng nhận bài, chạy test và trả kết quả cho Judge Bridge.
 - [Yêu cầu sản phẩm](PRD-KTDOJ.md) trình bày đối tượng sử dụng, mục tiêu và tiêu chí hoàn thành của từng nhóm chức năng.
 - [Đặc tả chức năng](Danh_sach_chuc_nang.md) mô tả 70 ca sử dụng, phân quyền, quy tắc chấm điểm và tiêu chí nghiệm thu.

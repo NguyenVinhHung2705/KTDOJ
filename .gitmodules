@@ -1,0 +1,3 @@
+[submodule "judge-server"]
+	path = judge-server
+	url = https://github.com/NguyenVinhHung2705/judge-server.git
