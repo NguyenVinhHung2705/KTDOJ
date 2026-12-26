@@ -1,0 +1,15 @@
+node_modules/
+.venv/
+venv/
+dist/
+.git/
+.env
+.env.*
+.codex/
+judge-server/
+graphify-out/
+__pycache__/
+staticfiles/
+media/
+judge-data/
+pgdata/

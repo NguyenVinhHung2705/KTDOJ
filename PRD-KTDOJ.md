@@ -33,6 +33,7 @@ Giảng viên và người biên soạn chuẩn bị bài tập, bộ kiểm th�
 
 ---
 
+### 🟢 MUST (bắt buộc có trong MVP)
 
 ### Feature 1: Tài khoản và người dùng
 
@@ -138,12 +139,6 @@ Giảng viên và người biên soạn chuẩn bị bài tập, bộ kiểm th�
 
 ---
 
-### 🟢 MUST (bắt buộc có trong MVP)
-
-Chưa xác định chức năng bắt buộc cho bản MVP.
-
----
-
 ### 🔵 SHOULD (nên có, không gấp)
 
 Chưa có chức năng được xác nhận ở nhóm này.
@@ -158,7 +153,7 @@ Chưa có hạng mục được xác nhận.
 
 ## ④ Tech Stack
 
-Các công nghệ dưới đây là phương án dự kiến cho KTDOJ.
+Các công nghệ dưới đây được chốt cho KTDOJ.
 
 | Layer | Tech | Lý do chọn |
 |---|---|---|
@@ -226,7 +221,7 @@ KTDOJ dự kiến fork [VNOI Judge Server](https://github.com/VNOI-Admin/judge-s
 | Mất mạng khi chạy thử hoặc nộp bài | Giữ nguyên bản soạn. Nếu mất phản hồi, cho phép tra cứu lịch sử và gửi lại cùng yêu cầu mà không tạo bài trùng. Chỉ báo đã nhận sau khi máy chủ xác nhận lưu thành công. |
 | Tải lại trang hoặc mở nhiều thẻ | Khôi phục bản soạn hoặc cảnh báo trước khi thao tác có thể làm mất nội dung. |
 | File upload quá lớn | Từ chối theo giới hạn đã duyệt, không ghi tệp dở hoặc chạy nội dung tải lên |
-| Session hết hạn | Yêu cầu đăng nhập lại; không xóa bài đã nhận hoặc bản soạn đang có |
+| Phiên hết hạn | Sau 5 phút kể từ khi rời tab KTDOJ cuối cùng, yêu cầu đăng nhập lại. Nếu mất kết nối, tính từ tín hiệu cuối máy chủ nhận được. Giữ bài đã nhận và bản nháp đã lưu. |
 | API bên thứ 3 lỗi | Nếu dùng dịch vụ gửi mã, ghi lỗi/trạng thái thực tế; không báo đã đổi mật khẩu hoặc lộ tài khoản |
 | Judge mất kết nối hoặc trả kết quả muộn | Giữ bài, retry theo cấu hình hữu hạn; từ chối kết quả worker hết quyền/lượt cũ |
 | Test/checker/cấu hình sai | Không kích hoạt bộ chấm chưa kiểm chứng; lỗi hệ thống là IE, không quy thành WA |
@@ -255,10 +250,10 @@ Các mốc dưới đây là đề xuất cho đợt thử nghiệm. Ngày bắt
 
 **Giới hạn:**
 
-- Budget: Chưa được cung cấp.
-- Timeline: Chưa có thời hạn phát hành và lịch thực nghiệm được xác nhận.
-- Team size: Chưa được cung cấp.
-- Tech constraints: Công nghệ trong mục ④ là phương án dự kiến. Máy chấm chỉ được chạy khi có cấu hình môi trường và giới hạn tài nguyên theo C-02 và C-10. Mô hình học cá nhân và phạm vi trực quan hóa mã nguồn còn chờ C-07 và C-08 theo [đặc tả chức năng](Danh_sach_chuc_nang.md).
+- Budget: Nhà trường chi trả kinh phí thực hiện đồ án.
+- Timeline: Bắt đầu ngày 19/12/2026, hạn nộp đồ án ngày 28/02/2027.
+- Team size: 1 sinh viên thực hiện.
+- Tech constraints: Dùng React, TypeScript và Vite cho frontend, Python và Django REST Framework cho backend, PostgreSQL cho dữ liệu và phiên đăng nhập Django qua cookie. Demo và nghiệm thu bằng Docker Compose trên máy hiện tại. Nginx tiếp nhận truy cập web, các dịch vụ chạy trong container Linux. Máy chấm dùng bản fork VNOI Judge Server, kết nối qua Judge Bridge và chạy cách ly theo C-02 và C-10. C-07 và C-08 về mô hình học cá nhân và phạm vi trực quan hóa tiếp tục dùng cấu hình thử nghiệm theo [đặc tả chức năng](Danh_sach_chuc_nang.md).
 
 **Assumptions (giả định):**
 
@@ -274,4 +269,4 @@ Các mốc dưới đây là đề xuất cho đợt thử nghiệm. Ngày bắt
 | 21/12/2026 | Tạo bản dự thảo PRD | Chưa ghi nhận trong bản đầu |
 | 21/12/2026 | v1.1 — Rà soát và bổ sung truy vết | NguyenVinhHung2705 |
 | 23/12/2026 | v1.2 — Viết gọn lại theo đúng mục và trường của PRD-template.md, giữ bảy nhóm chức năng | NguyenVinhHung2705 |
-| 23/12/2026 | v1.3 — Cập nhật công nghệ dự kiến và kế hoạch fork VNOI Judge Server. Làm rõ phạm vi MVP, điều kiện nộp bài, luật thi và cách đo hiệu quả. | Chờ xác nhận |
+| 23/12/2026 | v1.3 — Cập nhật công nghệ dự kiến và kế hoạch fork VNOI Judge Server. Làm rõ phạm vi MVP, điều kiện nộp bài, luật thi và cách đo hiệu quả. | NguyenVinhHung2705 |

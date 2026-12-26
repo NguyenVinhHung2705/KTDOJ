@@ -14,16 +14,24 @@ services:
       retries: 20
 
   backend:
+    image: ktdoj-backend
+    volumes:
+      - testdata:/testdata
     build:
       context: ./backend
       dockerfile: ../infrastructure/docker/backend.Dockerfile
     environment:
-      POSTGRES_HOST: db
-      POSTGRES_DB: ${POSTGRES_DB:?}
-      POSTGRES_USER: ${POSTGRES_USER:?}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
-    command: ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn --bind 0.0.0.0:8000 config.wsgi:application"]
+      <<: &database
+        KTDOJ_TEST_ROOT: /testdata
+        POSTGRES_HOST: db
+        POSTGRES_DB: ${POSTGRES_DB:?}
+        POSTGRES_USER: ${POSTGRES_USER:?}
+        POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+        DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+      GMAIL_ADDRESS: ${GMAIL_ADDRESS:-}
+      GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
+      KTDOJ_PUBLIC_URL: ${KTDOJ_PUBLIC_URL:-http://127.0.0.1:${WEB_PORT:-8080}}
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_demo && exec gunicorn --no-control-socket --workers 3 --timeout 120 --bind 0.0.0.0:8000 config.wsgi:application"]
     depends_on:
       db:
         condition: service_healthy
@@ -43,5 +51,79 @@ services:
       backend:
         condition: service_healthy
 
+  judge: &judge-service
+    image: ktdoj-judge
+    environment:
+      KTDOJ_TEST_ROOT: /testdata
+    build:
+      context: ./judge-server
+      dockerfile: ../infrastructure/judge/Dockerfile
+      target: worker
+      additional_contexts:
+        bridge: ./backend/judge_bridge
+        fixtures: ./infrastructure/judge
+    restart: on-failure:3
+    init: true
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=160m,mode=1777
+    cpus: 1.0
+    mem_limit: 640m
+    memswap_limit: 640m
+    pids_limit: 64
+    volumes:
+      - exchange:/exchange
+      - testdata:/testdata:ro
+    healthcheck:
+      test: ["CMD", "test", "-S", "/exchange/judge.sock"]
+      interval: 5s
+      retries: 10
+
+  review-judge:
+    <<: *judge-service
+    image: ktdoj-review-judge
+    volumes:
+      - review_exchange:/exchange
+      - testdata:/testdata:ro
+
+  importer:
+    image: ktdoj-backend
+    command: ["python", "manage.py", "import_worker"]
+    restart: on-failure:3
+    environment:
+      <<: *database
+      IMPORT_AI_URL: ${IMPORT_AI_URL:-}
+      IMPORT_AI_KEY: ${IMPORT_AI_KEY:-}
+      IMPORT_AI_MODEL: ${IMPORT_AI_MODEL:-}
+    volumes:
+      - review_exchange:/exchange
+      - testdata:/testdata
+    mem_limit: 1536m
+    depends_on:
+      backend:
+        condition: service_healthy
+      review-judge:
+        condition: service_healthy
+
+  bridge:
+    image: ktdoj-backend
+    command: ["python", "manage.py", "bridge"]
+    restart: on-failure:3
+    environment: *database
+    volumes:
+      - exchange:/exchange
+      - testdata:/testdata:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+      judge:
+        condition: service_healthy
+
 volumes:
+  review_exchange:
+  testdata:
+  exchange:
   postgres_data:

@@ -2,47 +2,17 @@
 
 Ngày thống nhất 23/12/2026
 
-KTDOJ dùng một kho Git cho giao diện, backend, cấu hình triển khai và tài liệu. Backend là một ứng dụng Django gồm các mô-đun nghiệp vụ (Modular Monolith), dùng chung PostgreSQL. Judge Bridge chạy thành tiến trình riêng. Máy chấm dùng bản fork của [VNOI Judge Server](https://github.com/VNOI-Admin/judge-server) và kết nối với Judge Bridge qua TCP.
+KTDOJ dùng một kho Git cho giao diện, backend, cấu hình triển khai và tài liệu. Backend là một ứng dụng Django gồm các mô-đun nghiệp vụ (Modular Monolith), dùng chung PostgreSQL. Judge Bridge chạy thành tiến trình riêng. Máy chấm dùng bản fork của [VNOI Judge Server](https://github.com/VNOI-Admin/judge-server) và giao tiếp qua TCP nội bộ trong container `judge`. `bridge` truyền dữ liệu đến container này qua Unix socket.
 
-## Cấu trúc đích
+## Cấu trúc bản demo
 
-Cây thư mục mô tả cấu trúc khi triển khai đầy đủ. Bản khởi tạo chạy ba dịch vụ `web`, `backend` và `db`. Các tài liệu gốc vẫn ở thư mục gốc của kho để giữ nguyên liên kết trong đặc tả.
-
-```text
-KTDOJ/
-├── frontend/
-│   └── src/
-│       ├── features/          # Màn hình và thao tác theo nghiệp vụ
-│       ├── components/        # Trình soạn mã, biểu đồ và giao diện dùng chung
-│       ├── api/
-│       ├── layouts/
-│       └── routes/
-├── backend/
-│   ├── config/                # Cấu hình Django theo môi trường
-│   ├── apps/                  # 10 ứng dụng nghiệp vụ
-│   ├── common/                # Quyền, kiểm tra dữ liệu và xử lý lỗi dùng chung
-│   ├── judge_bridge/          # Giao thức và điều phối máy chấm
-│   └── tests/
-├── judge-server/              # Git submodule trỏ đến bản fork của KTDOJ
-├── infrastructure/
-│   ├── nginx/
-│   ├── docker/
-│   ├── judge/
-│   └── database/
-├── docs/
-│   ├── architecture.md
-│   ├── judge-server.md
-│   ├── requirements/          # PRD và đặc tả chức năng
-│   ├── reviews/               # Tiêu chí, báo cáo rà soát và lịch sử thay đổi
-│   ├── templates/             # Mẫu PRD
-│   └── archive/               # Danh sách chức năng ban đầu
-├── scripts/
-├── .github/
-├── .env.example
-├── .gitignore
-├── docker-compose.yml
-└── README.md
-```
+| Thư mục | Nội dung |
+|---|---|
+| `frontend/src` | Màn hình React trong `features`, định tuyến tại `main.tsx`, kết nối API trong `api` |
+| `backend` | Cấu hình Django, mô-đun nghiệp vụ, giao thức Judge Bridge và kiểm thử |
+| `judge-server` | Git submodule chứa bản fork máy chấm |
+| `infrastructure` | Dockerfile, Nginx và tiến trình nhận bài trong container máy chấm |
+| `scripts` | Khởi tạo biến môi trường và tài khoản quản trị đầu tiên |
 
 ## Phân chia nghiệp vụ
 
@@ -66,10 +36,16 @@ flowchart LR
     Nginx -->|Giao diện| UI["React + TypeScript"]
     Nginx -->|REST API| API["Django REST Framework"]
     API <--> DB[(PostgreSQL)]
-    API <-->|Bài nộp và kết quả| Bridge["Judge Bridge"]
-    Bridge <-->|TCP| Judge["VNOI Judge Server"]
+    DB <-->|Hàng đợi và kết quả| Bridge["Judge Bridge"]
+    Bridge <-->|Unix socket| Worker["Worker"]
+    DB <-->|Hàng đợi nhập đề| Importer["Importer"]
+    Importer <-->|Socket riêng| Review["Máy chấm kiểm chứng"]
+    Importer --> Data["Kho test"]
+    Data -->|Chỉ đọc| Review
+    Data -->|Chỉ đọc| Worker
+    Worker <-->|TCP loopback| Judge["VNOI Judge Server"]
     Judge --> Sandbox["Môi trường chấm cách ly"]
-    API <-->|Yêu cầu và bản ghi| Trace["Môi trường tạo trace cách ly"]
+    API <-->|Yêu cầu và bản ghi| Trace["Python, C++17 và C Mini trong Django"]
 ```
 
 **Nộp và chấm bài**
@@ -80,10 +56,10 @@ flowchart LR
 
 **Trực quan hóa và học tập**
 
-Mô-đun `visualization` điều phối việc ghi lại quá trình thực thi trong môi trường cách ly. Giao diện dùng bản ghi để phát lại, lùi bước và dừng tại breakpoint. Mô-đun `learning` dùng kết quả chấm hiện hành để tính tiến độ. Người học quyết định có áp dụng kế hoạch mới hay không.
+Mô-đun `visualization` diễn giải [một phần cú pháp Python, C++17 và C](../backend/apps/visualization/README.md) trong Django, ghi lại từng bước và các ô mảng được truy cập. Giao diện dùng bản ghi để phát lại, lùi bước và dừng tại breakpoint. Mô-đun `learning` dùng kết quả chấm hiện hành để tính tiến độ. Người học quyết định có áp dụng kế hoạch mới hay không.
 
 ## Ranh giới triển khai
 
-Submodule `judge-server/` ghim [commit 23759617](https://github.com/NguyenVinhHung2705/judge-server/commit/2375961747a412db42e63dc13a8010ba4df68e29) của bản fork KTDOJ. Xem [luồng chấm bài và giao thức](judge-server.md). Khi tích hợp, cần kiểm tra giao thức giữa Judge Bridge và máy chấm, đặc biệt là cách đối chiếu kết quả khi mất kết nối hoặc chấm lại. Judge Bridge mới có khung thư mục.
+Submodule `judge-server/` ghim [commit 23759617](https://github.com/NguyenVinhHung2705/judge-server/commit/2375961747a412db42e63dc13a8010ba4df68e29) của bản fork KTDOJ. Xem [luồng chấm bài và giao thức](judge-server.md). Mỗi bài nộp gắn với một phiên bản bộ kiểm thử. Mỗi lần chạy có mã riêng, mã phiên xử lý và hạn trả kết quả. Xem thêm [cấu hình demo](demo.md).
 
 Theo [PRD](../PRD-KTDOJ.md) và đặc tả, các nội dung còn chờ xác nhận gồm môi trường chạy, giới hạn tài nguyên và phương án phục hồi (C-02, C-10), mô hình cá nhân hóa (C-07), ngôn ngữ, kiểu dữ liệu và cách ghi lại từng bước thực thi (C-08).

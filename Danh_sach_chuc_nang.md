@@ -260,21 +260,21 @@ Quản trị UC-QT-10 quản lý nội dung/mô phỏng và bộ hỗ trợ có 
 
 **Mục tiêu:** Kết thúc phiên hiện tại. **Tác nhân:** A-NH.
 
-**Kích hoạt:** Chọn Đăng xuất. **Tiền điều kiện:** Có phiên.
+**Kích hoạt:** Chọn Đăng xuất hoặc rời trang KTDOJ cuối cùng của phiên đủ 5 phút. **Tiền điều kiện:** Có phiên.
 
 **Đầu vào/ràng buộc:** Phiên hiện tại.
 
-**Đầu ra:** Xác nhận đăng xuất.
+**Đầu ra:** Trạng thái khách. Khi phiên hết hạn, người dùng cần đăng nhập lại.
 
-1. Người học chọn Đăng xuất.
-2. Hệ thống vô hiệu hóa phiên, xóa thông tin xác thực trên giao diện.
-3. Hệ thống hiển thị trạng thái khách.
+1. Chọn Đăng xuất để kết thúc phiên ngay trên mọi tab dùng chung phiên đó.
+2. Nếu đóng hoặc rời tab cuối, hệ thống cho phép quay lại trong 5 phút. Mở lại trang trước hạn sẽ duy trì phiên. Đọc đề, chuyển sang IDE hoặc đóng bớt tab vẫn giữ đăng nhập khi còn một trang KTDOJ gửi tín hiệu.
+3. Nếu trình duyệt tắt đột ngột, mất mạng hoặc tạm ngưng toàn bộ tab, máy chủ tính 300 giây từ tín hiệu hợp lệ cuối cùng. Các yêu cầu tự tải kết quả hoặc bảng xếp hạng không gia hạn phiên.
 
-**Thay thế/ngoại lệ:** Bước 2: phiên đã hết hạn → vẫn về trạng thái khách; máy chủ không liên lạc được → báo chưa xác nhận vô hiệu hóa, chỉ xác nhận thành công sau khi máy chủ xử lý xong.
+**Thay thế/ngoại lệ:** Bước 1: phiên đã hết hạn → vẫn về trạng thái khách; máy chủ không liên lạc được → báo chưa xác nhận vô hiệu hóa, chỉ xác nhận thành công sau khi máy chủ xử lý xong.
 
 **Hậu điều kiện:** Phiên đã xác nhận đăng xuất không còn hiệu lực. **Quy tắc:** BR-01, BR-02.
 
-**Tiêu chí nghiệm thu (NT-TK-03):** Dùng lại phiên đã đăng xuất bị từ chối; đăng xuất lặp không làm hỏng dữ liệu.
+**Tiêu chí nghiệm thu (NT-TK-03):** Phiên còn hiệu lực ở giây 299 và bị từ chối từ giây 300 kể từ tín hiệu cuối. Đăng xuất lặp không làm hỏng dữ liệu. Tất cả vai trò áp dụng cùng quy tắc. Phiên khác trên thiết bị khác, bản nháp đã lưu và bài đã nhận không bị ảnh hưởng.
 
 #### UC-TK-04 — Khôi phục mật khẩu
 

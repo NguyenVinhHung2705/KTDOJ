@@ -1,0 +1,10 @@
+id: ktdoj-smoke
+judge_version: 1
+runtime:
+  g++17: /usr/bin/g++
+problem_storage_globs:
+  - /probe/problems/*
+compiler_time_limit: 10
+compiler_size_limit: 16384
+compiler_output_character_limit: 8192
+test_size_limit: 64

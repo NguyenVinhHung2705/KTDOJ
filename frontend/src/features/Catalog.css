@@ -1,0 +1,19 @@
+.catalog-scroll {position:relative}
+.catalog-grid {min-width:690px;background:var(--panel);color:var(--ink);line-height:1.45}
+.catalog-grid th,.catalog-grid td {padding:7px 12px;border:1px solid var(--line)}
+.catalog-grid :is(th,td):first-child {border-left:none;width:16%;overflow-wrap:anywhere}
+.catalog-grid :is(th,td):last-child {border-right:none}
+.catalog-grid :is(th,td):nth-child(3) {width:18%}
+.catalog-grid :is(th,td):nth-child(n+4) {text-align:center;width:1%;white-space:nowrap}
+.catalog-grid th {background:var(--brand-soft);color:var(--deep);font-size:13px;font-weight:600;padding-block:10px}
+.catalog-grid th button,.catalog-grid th button svg {color:inherit;font-weight:inherit}
+.catalog-grid th button:hover,.catalog-grid th[aria-sort] {color:var(--brand)}
+.catalog-grid tbody tr:nth-child(even) {background:var(--soft)}
+.catalog-grid tbody tr:is(:hover,:focus-within) {background:var(--brand-faint)}
+.catalog-grid a {color:var(--brand)}
+.catalog-grid a:hover {color:var(--deep);text-decoration:underline}
+.catalog-title {display:flex;align-items:center;gap:7px}
+.catalog-title .problem-name {font-weight:500;overflow-wrap:anywhere}
+.catalog-save {margin-left:auto;display:inline-grid;place-items:center;min-width:24px;min-height:24px;color:var(--muted)}
+.catalog-save.saved,.catalog-save:hover {color:var(--brand)}
+.catalog-check {display:inline-flex;vertical-align:middle;color:var(--positive)}

@@ -1,0 +1,55 @@
+from django.contrib.auth.models import User
+from datetime import timedelta
+
+from django.db.models import Avg, Count, F
+from django.utils import timezone
+from django.urls import include, path
+from apps.problems.models import Topic, Problem
+from apps.submissions.models import Run, Submission
+from common.api import endpoint, fail, text
+from .models import Audit
+from .polygon import read_package
+
+
+@endpoint()
+def overview(request):
+    if not request.user.is_staff:
+        fail("Cần quyền quản trị.",403)
+    window = Run.objects.filter(finished__gte=timezone.now() - timedelta(hours=1))
+    metrics = window.aggregate(
+        completed=Count("id"), wait=Avg(F("started") - F("created")),
+        runtime=Avg(F("finished") - F("started")),
+    )
+    for key in ("wait", "runtime"):
+        value = metrics[key]
+        metrics[key] = round(value.total_seconds(), 3) if value is not None else None
+    return {"metrics": metrics, "users":User.objects.count(), "problems":Problem.objects.count(),
+            "submissions":Submission.objects.filter(preview=False).count(),
+            "runs":list(Run.objects.values("state").annotate(count=Count("id"))),
+            "log":list(Audit.objects.order_by("-pk").values("actor__username","action","target","created")[:25])
+                  if request.user.has_perm("administration.view_audit") else [],
+            "topics":list(Topic.objects.values("id","name"))}
+
+
+@endpoint(["POST"])
+def polygon(request):
+    if not request.user.is_staff or not request.user.has_perm("problems.add_problem"):
+        fail("Thiếu quyền biên soạn.",403)
+    title,tests = read_package(request.FILES.get("file"), preview=request.data.get("confirm") != "yes")
+    if request.data.get("confirm") != "yes":
+        return {"title": title, "count": len(tests), "tests": [
+            {"batch": t.get("batch"), "weight": t["weight"], "sample": t["sample"]} for t in tests
+        ]}
+    code = text(request.data,"code",50)
+    source = text(request.data,"source",240)
+    topic = request.data.get("topic","")
+    if not topic.isdigit() or len(topic)>9 or not Topic.objects.filter(pk=topic).exists():
+        fail("Chọn chủ đề hợp lệ.")
+    problem = Problem.objects.create(title=title,code=code,source=source,author=request.user,tests=tests,
+        topic_id=int(topic),difficulty="Dễ",statement="Cần bổ sung đề bài",input_format="Chưa xác minh",
+        output_format="Chưa xác minh",status="draft")
+    Audit.objects.create(actor=request.user,action="Nhập nháp Polygon",target=problem.code)
+    return {"id":problem.id}
+
+
+urlpatterns = [path('manage/imports/',include('apps.administration.imports')), path("manage/",overview),path("manage/polygon/",polygon)]

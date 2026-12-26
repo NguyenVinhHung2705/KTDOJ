@@ -1,0 +1,20 @@
+name: ktdoj-judge-check
+services:
+  smoke:
+    build:
+      context: ../../judge-server
+      dockerfile: ../infrastructure/judge/Dockerfile
+      additional_contexts:
+        bridge: ../../backend/judge_bridge
+        fixtures: .
+    network_mode: none
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=128m,mode=1777
+    cpus: 1.0
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 64
