@@ -1,0 +1,64 @@
+.sd-editor-settings {padding:20px; width:min(410px,94vw); max-height:90dvh; border-radius:9px}
+.sd-editor-settings p {color:var(--muted); font-size:12px; margin:5px 0 12px}
+.sd-editor-settings .sd-options {border-block:1px solid var(--sd-line); padding-block:8px}
+.sd-options label {display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:37px;
+  font-size:13px; font-weight:500; cursor:pointer}
+.sd-options select {height:31px; width:68px; padding:3px 8px}
+.sd-options input {width:17px; height:17px; margin:0 4px; cursor:pointer}
+.sd-shortcuts {display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:12px; font-size:11px; color:var(--muted); margin:15px 0 20px}
+.sd-shortcuts kbd {font:12px Consolas,monospace; background:var(--soft); padding:2px 4px; border:1px solid var(--line); border-radius:4px}
+.sd-editor-settings .btn {padding:6px 11px}
+.sd-editor-settings .link {font-size:12px}
+.sd-caption .sd-spaces {flex:none; padding:0 6px; margin-left:auto; border-inline:1px solid var(--sd-line); font:12px Consolas,monospace}
+@container (max-width:345px) {
+  .sd-editor-tools .row .link {font-size:0; gap:0; width:27px; height:28px; justify-content:center}
+  .sd-caption {padding-inline:7px; gap:5px}
+}
+
+/* CodeMirror attaches the menu to the page to escape the resizable, scrollable panel. */
+.cm-tooltip.sd-complete {
+  --bg:#fff; --edge:#cfd9e4; --fg:#23354a; --selected:#e4effd; --accent:#155fa7; --hint:#58697b;
+  --fn:#7046b1; --type:#087761; --word:#ab3834;
+  border:1px solid var(--edge); background:var(--bg); color:var(--fg); border-radius:6px;
+  box-shadow:0 6px 22px #0e234329; z-index:100; font:13px/1.5 "Cascadia Code",Consolas,monospace;
+}
+.cm-tooltip.sd-complete-dark {
+  --bg:#242a35; --edge:#4c5667; --fg:#eef3fc; --selected:#354762; --accent:#90c6ff; --hint:#b2becf;
+  --fn:#c3a6fb; --type:#7cdabe; --word:#ffa397;
+}
+.cm-tooltip.sd-complete.cm-tooltip-autocomplete > ul {
+  min-width:min(220px,88vw); max-width:min(380px,92vw); max-height:min(242px,34dvh);
+  padding:4px; font:inherit; scrollbar-width:thin
+}
+.cm-tooltip.sd-complete.cm-tooltip-autocomplete > ul > li {
+  display:flex; align-items:center; gap:7px; line-height:1.5; padding:3px 7px; border-radius:3px
+}
+.cm-tooltip.sd-complete.cm-tooltip-autocomplete > ul > li[aria-selected] {background:var(--selected); color:var(--fg)}
+.cm-tooltip.sd-complete li:hover {background:var(--selected)}
+.sd-complete.cm-tooltip .cm-completionMatchedText {text-decoration:none; color:var(--accent); font-weight:bold}
+.sd-complete.cm-tooltip .cm-completionLabel {overflow:hidden; text-overflow:ellipsis}
+.sd-complete.cm-tooltip .cm-completionDetail {color:var(--hint); font-style:normal; font-size:12px; margin-left:auto;
+  flex-shrink:4; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.sd-complete.cm-tooltip .cm-completionIcon {opacity:1; padding:0; width:17px; flex:none; font-size:13px; color:var(--accent); font-weight:600}
+.sd-complete .cm-completionIcon.cm-completionIcon-function:after {content:"ƒ"; color:var(--fn); font-size:15px}
+.sd-complete .cm-completionIcon.cm-completionIcon-type:after,
+.sd-complete .cm-completionIcon.cm-completionIcon-class:after {content:"T"; color:var(--type)}
+.sd-complete .cm-completionIcon.cm-completionIcon-variable:after {content:"𝑥"}
+.sd-complete .cm-completionIcon.cm-completionIcon-keyword:after {content:"K"; color:var(--word)}
+.sd-complete .cm-completionIcon.cm-completionIcon-snippet:after {content:"{}"; color:var(--type)}
+.sd-complete.cm-tooltip .cm-tooltip.cm-completionInfo {
+  background:var(--bg); color:var(--fg); border:1px solid var(--edge); border-radius:6px;
+  padding:8px 11px; box-shadow:0 4px 16px #0e234322; font:12px/1.55 "Be Vietnam Pro",system-ui,sans-serif;
+  overflow-wrap:anywhere; width:min(240px,80vw)
+}
+@media (pointer:coarse) {
+  .cm-tooltip.sd-complete.cm-tooltip-autocomplete > ul > li {min-height:34px}
+}
+@media (max-width:760px) {
+  .sd-complete.cm-tooltip .cm-tooltip.cm-completionInfo {
+    position:static; width:100%; max-width:100% !important; border:0; border-top:1px solid var(--edge);
+    border-radius:0 0 6px 6px; box-shadow:none; white-space:normal
+  }
+  .cm-tooltip.sd-complete {width:min(272px,90vw)}
+  .cm-tooltip.sd-complete.cm-tooltip-autocomplete > ul {max-height:min(190px,29dvh)}
+}

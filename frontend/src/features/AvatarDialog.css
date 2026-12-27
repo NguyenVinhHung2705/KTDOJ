@@ -1,0 +1,45 @@
+.avatar-dialog {
+  --action:#087a47;
+  width:min(380px,94vw); max-height:92dvh; padding:20px;
+  background:var(--panel); color:var(--ink); border-radius:15px; font-size:13px;
+  border:1px solid var(--line); text-align:center; overscroll-behavior:contain;
+}
+.avatar-dialog header, .avatar-zoom, .avatar-buttons {display:flex; gap:12px; align-items:center}
+.avatar-dialog header {justify-content:space-between; margin-bottom:18px; text-align:left}
+.avatar-dialog header h2 {font-size:17px; margin:0}
+.avatar-dialog button {
+  min-height:36px; display:inline-flex; align-items:center; justify-content:center;
+  gap:7px; font-weight:500; border-radius:8px; color:var(--ink);
+}
+.avatar-dialog header button {width:34px; min-height:34px; flex:none; color:var(--muted); border-radius:50%}
+.avatar-dialog button:hover {background:var(--pf-hover,var(--soft))}
+.avatar-dialog .pf-avatar {width:124px; margin:24px auto 18px; border-radius:18px}
+.avatar-dialog p {font-size:12px; color:var(--muted); text-wrap:balance}
+.avatar-dialog [role=alert] {margin-top:10px; color:#c52e3a}
+[data-theme=dark] .avatar-dialog [role=alert] {color:#ff9e9e}
+.avatar-crop {
+  position:relative; margin:0 auto 12px; width:min(100%,256px,50dvh);
+  background:var(--soft); border-radius:12px;
+}
+.avatar-crop canvas {
+  display:block; width:100%; height:auto; border-radius:inherit; cursor:grab;
+  touch-action:none; user-select:none;
+}
+.avatar-crop canvas:active {cursor:grabbing}
+.avatar-crop::after {
+  content:""; position:absolute; inset:1px; border-radius:50%;
+  border:1px dashed #fffd; box-shadow:inset 0 0 2px #0005; pointer-events:none;
+}
+.avatar-zoom {margin:12px auto 0; max-width:285px}
+.avatar-dialog .avatar-zoom input {flex:1; width:0; margin:0; accent-color:var(--pf-green,var(--action)); cursor:pointer}
+.avatar-zoom span {min-width:40px; text-align:right; font-variant-numeric:tabular-nums; font-size:12px}
+.avatar-buttons {margin-top:20px}
+.avatar-buttons button {flex:1; background:var(--soft); min-height:40px}
+.avatar-buttons .avatar-primary {color:#fff; background:var(--action); font-weight:600}
+.avatar-buttons .avatar-primary:hover {background:#06673b}
+.avatar-dialog .avatar-reset {color:var(--muted); margin-top:8px; padding:0 12px}
+@media (max-width:370px) {
+  .avatar-dialog {padding:14px}
+  .avatar-dialog header h2 {font-size:15px}
+  .avatar-buttons {gap:8px}
+}

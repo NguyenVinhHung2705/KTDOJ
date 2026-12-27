@@ -1,4 +1,5 @@
 .ct-root, .ct-root .stack { min-width: 0; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.ct-reset {grid-column:1/-1;color:var(--muted)}
 .ct-root { overflow-wrap: anywhere; color: var(--ink); }
 .ct-root .card, .ct-root .row > *, .ct-root .ct-line > * { min-width: 0; max-width: 100%; }
 .ct-root h2 { margin: 0; font-size: 17px; line-height: 1.45; }
@@ -52,6 +53,11 @@
 .ct-board th:nth-child(2), .ct-board td:nth-child(2) { text-align: left; }
 .ct-board small { display: block; font-weight: 400; }
 .ct-mine { background: var(--soft); font-weight: 600; }
+.ct-board-tools input { flex: 1 1 180px; width: 210px; }
+.ct-board .ct-mine[tabindex] { background: var(--brand-soft); }
+.ct-board .ct-mine[tabindex] td:first-child { color: var(--deep); box-shadow: inset 4px 0 var(--brand); }
+.ct-board .ct-virtual { margin-left: 6px; background: var(--brand); color: white; }
+.ct-board .ct-mine:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .ct-pager { justify-content: center; }
 @media (max-width: 920px) {
   .ct-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -66,7 +72,11 @@
   .ct-date { display: none; }
   .ct-event > .btn { grid-column: 1; justify-self: stretch; }
   .ct-clock { text-align: left; }
-  .ct-root .ct-filters { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .ct-root .ct-filters {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .ct-schedule-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .ct-root .ct-schedule-actions .btn {padding-inline:5px}
+  .ct-root .ct-filters .ct-search,.ct-root .ct-filters input[type=date] {grid-column:1/-1;width:100%}
+  .ct-root .ct-filters select {width:100%;padding-inline:5px}
   .ct-root .page-head { flex-wrap: wrap; gap: 12px; }
   .ct-root .ct-tags { column-gap: 7px; }
   .ct-inline .btn { flex-grow: 1; }

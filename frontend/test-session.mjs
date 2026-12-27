@@ -81,7 +81,14 @@ async function open(){
 }
 async function tabs(){
  const {ctx,page}=await start()
+ const beat=page.waitForResponse(r=>r.url().endsWith('/api/problems/aplusb/presence/')&&r.request().method()==='POST')
  await page.goto(base+'#/problem/aplusb')
+ const response=await beat
+ assert.equal(response.status(),200)
+ const {count}=await response.json()
+ assert.ok(count>=1)
+ await page.locator('.sd-presence').getByText(count.toLocaleString('vi-VN')+' đang làm',{exact:true}).waitFor()
+ console.log('PASS live problem presence')
  const cm=page.locator('.sd-code .cm-content')
  await cm.click()
  await page.keyboard.press('Control+a')

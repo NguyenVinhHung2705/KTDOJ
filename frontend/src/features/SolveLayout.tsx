@@ -1,4 +1,6 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
+import ChallengeClock from './ChallengeClock'
 import {
   ArrowDown, ArrowUp, Check, ChevronDown, Code2, FileText, History, LayoutPanelLeft, Lightbulb,
   ListChecks, Maximize2, MessagesSquare, Minimize2, NotebookText, RotateCcw, Terminal, X,
@@ -17,6 +19,7 @@ export type Desk = { open: (tab: Tab) => void }
 type Props = {
   ref: Ref<Desk>
   storageKey: string
+  clockScope: string
   title: ReactNode
   actions: ReactNode
   status: ReactNode
@@ -31,11 +34,11 @@ const names = {
 const area = ['a','b','c']
 const clamp = (n:number, low:number, high:number) => Math.max(low, Math.min(n,high))
 const mobileQuery = '(max-width: 799px)'
-const grip = 12
+const grip = 9
 
 function defaults(allowed: Tab[], shape: Shape = 'left'): Layout {
   const reading: Tab[] = ['statement','hint','solution','discussion','history']
-  return {shape, x: shape === 'right' ? 56 : 44, y: 63,
+  return {shape, x: shape === 'right' ? 53 : 47, y: 51,
     groups: [reading.filter(id => allowed.includes(id)), ['code'], ['input','result']]}
 }
 
@@ -94,7 +97,7 @@ function Divider({axis, value, min, max, change}:{
     }} />
 }
 
-export default function SolveLayout({ref, storageKey, title, actions, status, panels}: Props) {
+export default function SolveLayout({ref, storageKey, clockScope, title, actions, status, panels}: Props) {
   const allowed = (Object.keys(tabs) as Tab[]).filter(id=>Object.hasOwn(panels,id))
   const [layout,setLayout] = useState(()=>restore(storageKey, allowed))
   const {groups,shape} = layout
@@ -144,8 +147,8 @@ export default function SolveLayout({ref, storageKey, title, actions, status, pa
     for (const el of board.current!.querySelectorAll<HTMLElement>('[role=tab][aria-selected=true]')){
       const parent = el.parentElement!
       if(el.offsetLeft < parent.scrollLeft) parent.scrollLeft = el.offsetLeft
-      else if(el.offsetLeft + el.offsetWidth > parent.scrollLeft + parent.clientWidth)
-        parent.scrollLeft = el.offsetLeft + el.offsetWidth - parent.clientWidth
+      else if(el.offsetLeft + el.offsetWidth > parent.scrollLeft + parent.clientWidth - (small?16:0))
+        parent.scrollLeft = el.offsetLeft + el.offsetWidth - parent.clientWidth + (small?16:0)
     }
   },[selected,small,zoom,current,size,groups])
 
@@ -237,13 +240,18 @@ export default function SolveLayout({ref, storageKey, title, actions, status, pa
       </div>
     </div>
   }
-  return <div className="sd-shell">
-    <div className="sd-toolbar">
-      <div className="sd-title">{title}</div>
-      <div className="sd-actions">{actions}</div>
-      <button className="btn sd-settings" aria-label="Bố cục" title="Tùy chỉnh bố cục"
-        onClick={()=>dialog.current?.showModal()}><LayoutPanelLeft size={17}/><span>Bố cục</span></button>
+  const host=document.getElementById('solve-controls')
+  const toolbar=<div className="sd-toolbar">
+    <div className="sd-title">{title}</div>
+    <div className="sd-actions">{actions}</div>
+    <div className="sd-extras">
+      <ChallengeClock key={clockScope} scope={clockScope}/>
+      <button className="icon sd-settings" aria-label="Bố cục" title="Tùy chỉnh bố cục"
+        onClick={()=>dialog.current?.showModal()}><LayoutPanelLeft size={18}/></button>
     </div>
+  </div>
+  return <div className="sd-shell">
+    {host?createPortal(toolbar,host):toolbar}
     {status}
     {fileHint && <div className="sd-alert" role="status">Hãy đăng nhập và dùng “Mở tệp” trong tab Mã nguồn để nhập tệp.
       <button className="link" onClick={()=>setFileHint(false)}>Đóng</button></div>}

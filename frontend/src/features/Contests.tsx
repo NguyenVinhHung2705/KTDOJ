@@ -1,14 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3,
   Crown, Download, Flag, History, Megaphone, Plus, Search, Snowflake, Trophy,
   UserPlus, Users,
 } from 'lucide-react'
 import { api, useApi, go, dateTime, type PageProps } from '../api/client'
+import { PrivatePage, RoomControls, timeVN, type Controls } from './PrivateContest'
 import './Contests.css'
 
 type Status = 'upcoming' | 'live' | 'ended' | 'cancelled'
 type Schedule = {
+  private?: boolean
   id: number; title: string; format: 'ICPC' | 'VNOJ' | 'IOI'; start: string; end: string
   closes: string; freeze: string | null; frozen: boolean; status: Status; team: boolean
   rated: boolean; auto_accept: boolean; register: boolean; virtual: boolean; reason: string
@@ -23,7 +25,7 @@ type HistoryEntry = Entry & {
 }
 type Cell = {
   attempts: number; points: number; pending: boolean; solved: boolean; elapsed: number
-  penalty: number; first: boolean
+  penalty: number; first: boolean; wrong?: number
 }
 type Board = {
   pending: boolean; version: string
@@ -32,11 +34,13 @@ type Board = {
     attempts: number; penalty: number; last: number; cells: Cell[]
   }[]
 }
+type ReplayBoard = Board & { replay_at: string; elapsed: number; frozen: boolean; finished: boolean }
 type Details = Schedule & {
+  controls: Controls | null; task_count: number
   now: string; rules: string; limit: number; penalty: number; lso: boolean; ioi_time: boolean
   finalized: boolean; finalized_at: string | null; official: Entry | null; practice: Entry | null
   tasks: { code?: string; title?: string; maximum: number; partial: boolean }[]
-  board: Board; virtual_board: Board | null; exports: ('csv' | 'zip')[]
+  board: Board; virtual_board: ReplayBoard | null; exports: ('csv' | 'zip')[]
   submissions: { pages: number; items: {
     id: number; created: string; problem__code: string; current__state: string | null
     current__verdict: string | null; current__points: number | null
@@ -55,6 +59,7 @@ type TeamData = { teams: Team[]; invites: { id: number; name: string; owner: str
 
 const states = { live: 'Đang diễn ra', upcoming: 'Sắp diễn ra', ended: 'Đã kết thúc', cancelled: 'Đã hủy' }
 const seconds = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 1000
+const clockText = (s: number) => [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':')
 const duration = (c: Schedule) => Math.round(seconds(c.start, c.end) / 60) + ' phút'
 const taskLetter = (index: number) => index < 26 ? String.fromCharCode(index + 65) : String(index + 1)
 
@@ -92,6 +97,7 @@ function Pager({ page, pages, set }: { page: number; pages: number; set: (n: num
 
 function Badges({ c }: { c: Schedule }) {
   return <div className="row ct-tags">
+    {c.private && <span className="badge">Riêng tư</span>}
     <span className={'ct-status ct-' + c.status}>{states[c.status]}</span>
     <span className="badge">{c.format}</span>
     <span>{c.team ? 'Theo đội' : 'Cá nhân'}</span>
@@ -114,9 +120,11 @@ function ScheduleList() {
   return <>
     <div className="page-head">
       <h1>Cuộc thi</h1>
-      <div className="row">
+      <div className="row ct-schedule-actions">
         <a className="btn" href="#/contests/history"><History />Lịch sử thi</a>
-        <a className="btn primary" href="#/teams"><Users />Đội của tôi</a>
+        <a className="btn" href="#/teams"><Users />Đội của tôi</a>
+        <a className="btn" href="#/contests/mine">Cuộc thi của tôi</a>
+        <a className="btn primary" href="#/contests/new"><Plus />Tạo cuộc thi</a>
       </div>
     </div>
     <div className="card ct-filters">
@@ -129,6 +137,10 @@ function ScheduleList() {
         <option value="">Mọi thể thức</option>{['ICPC', 'IOI', 'VNOJ'].map(k => <option key={k}>{k}</option>)}
       </select>
       <input type="date" aria-label="Ngày thi" value={day} onChange={e => setDay(e.target.value)} />
+      {(query||format||status||day)&&<div className="row between ct-reset">
+        <small role="status">{items?.length??0} cuộc thi</small>
+        <button className="link" onClick={()=>{setQuery('');setStatus('');setFormat('');setDay('')}}>Xóa bộ lọc</button>
+      </div>}
     </div>
     {!items ? <Loading error={error} /> : !items.length ? <div className="card empty">Chưa có cuộc thi phù hợp.</div> :
       items.map(c => <article key={c.id} className={'card ct-event' + (c.status === 'live' ? ' ct-featured' : '')}>
@@ -182,7 +194,7 @@ function PersonalHistory() {
           </div>
           <div>
             <strong>{e.cancelled ? 'Đã hủy' : e.rejected ? 'Bị từ chối' : !e.accepted ? 'Chờ duyệt' :
-              e.points === null ? 'Đã đăng ký' : (e.virtual ? '' : 'Hạng ' + e.rank + ' · ') + e.points + ' điểm'}</strong>
+              e.points === null ? 'Đã đăng ký' : (e.virtual ? 'Hạng mô phỏng ' : 'Hạng ') + e.rank + ' · ' + e.points + ' điểm'}</strong>
             {e.points !== null && <p className="muted">{e.frozen ? 'Đóng băng' : e.final ? 'Đã chốt' : 'Tạm thời'}</p>}
           </div>
         </div>)}
@@ -195,8 +207,8 @@ function Back() {
   return <a className="btn" href="#/contests"><ArrowLeft />Lịch thi</a>
 }
 
-function Clock({ now, target, label }: { now: string; target: string; label: string }) {
-  const [left, setLeft] = useState(() => seconds(now, target))
+function Clock({ now, target, label, begins }: { now: string; target: string; label: string; begins?: string }) {
+  const [left, setLeft] = useState(() => Math.max(0, Math.ceil(seconds(now, target))))
   useEffect(() => {
     const start = performance.now()
     function tick() {
@@ -207,11 +219,13 @@ function Clock({ now, target, label }: { now: string; target: string; label: str
     return () => window.clearInterval(timer)
   }, [now, target])
   return <div className="ct-clock"><small>{label}</small>
-    <strong>{[left / 3600, left / 60 % 60, left % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':')}</strong>
+    <strong>{clockText(left)}</strong>
+    {begins && <small>Đã thi {clockText(Math.max(0, seconds(begins, target) - left))}</small>}
   </div>
 }
 
 function Rules({ c }: { c: Details }) {
+  const showTime = c.private ? timeVN : dateTime
   const method = c.format === 'ICPC'
     ? 'Mỗi bài AC được 1 điểm. Phá hòa theo tổng phút tròn từng bài cộng phạt, sau đó xét mốc giải cuối.'
     : c.format === 'IOI'
@@ -225,8 +239,8 @@ function Rules({ c }: { c: Details }) {
     <p>{method} {c.format !== 'ICPC' && 'Điểm làm tròn 3 chữ số thập phân, thời gian tính bằng giây.'}</p>
     {c.format !== 'IOI' && <p>Phạt {c.penalty} phút mỗi lượt trước khi đạt điểm tốt nhất với bài có điểm. Bỏ qua CE, IE và lượt chưa có kết luận.</p>}
     <p>{c.limit ? 'Tối đa ' + c.limit + ' lần nộp mỗi bài.' : 'Không giới hạn số lượt nộp mỗi bài.'} Chỉ nhận bài từ lúc bắt đầu đến trước lúc kết thúc. Lượt bị hủy, lỗi hệ thống hoặc có test bỏ qua cần xử lý trước khi chốt.</p>
-    <p>Hạn đăng ký {dateTime(c.closes)} · {c.auto_accept ? 'Tự động chấp nhận.' : 'Cần ban tổ chức duyệt.'} {c.team && 'Đội 2–3 người, chốt đội hình khi bắt đầu. Mỗi người chỉ được thi cho một đội.'}</p>
-    <p>Bảng điểm công khai. {c.freeze ? 'Ẩn kết quả mới từ ' + dateTime(c.freeze) + ' đến hết giờ, vẫn tiếp tục chấm bài.' : 'Không đóng băng bảng điểm.'}</p>
+    <p>Hạn đăng ký {showTime(c.closes)} · {c.auto_accept ? 'Tự động chấp nhận.' : 'Cần ban tổ chức duyệt.'} {c.team && 'Đội 2–3 người, chốt đội hình khi bắt đầu. Mỗi người chỉ được thi cho một đội.'}</p>
+    <p>{c.private ? 'Bảng điểm chỉ dành cho thành viên phòng.' : 'Bảng điểm công khai.'} {c.freeze ? 'Ẩn kết quả mới từ ' + showTime(c.freeze) + ' đến hết giờ, vẫn tiếp tục chấm bài.' : 'Không đóng băng bảng điểm.'}</p>
   </details>
 }
 
@@ -247,7 +261,7 @@ function Register({ c, user, requireLogin, reload }: Pick<PageProps, 'user' | 'r
   }
   return <form className="card stack ct-join" onSubmit={submit}>
     <h2>{virtual ? 'Luyện lại đề thi' : 'Ghi danh'}</h2>
-    {virtual && <p>Một phiên cá nhân trong {duration(c)}, bảng điểm riêng và không tính Rating. Thời gian vẫn chạy khi bạn rời trang.</p>}
+    {virtual && <p>Thi cá nhân trong {duration(c)}. Bạn sẽ được xếp hạng cùng các thí sinh của kỳ thi gốc theo thời gian đã thi. Phiên này không tính Rating và đồng hồ vẫn chạy khi bạn rời trang.</p>}
     {user && c.team && !virtual && <div className="row">
       <select required aria-label="Đội dự thi" value={team} onChange={e => setTeam(e.target.value)}>
         <option value="">Chọn đội bạn làm đội trưởng</option>
@@ -270,7 +284,16 @@ function Standings({ c, board, virtual, entry }: { c: Details; board: Board; vir
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const rows = board.rows.filter(row => row.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-  const final = virtual ? entry && seconds(c.now, entry.end) <= 0 && !board.pending : c.finalized
+  const replay = virtual ? c.virtual_board : null
+  const final = replay ? replay.finished && !board.pending : c.finalized
+  const myRow = useRef<HTMLTableRowElement>(null)
+  function jumpToMe() {
+    setQuery('')
+    requestAnimationFrame(() => {
+      myRow.current?.scrollIntoView({ block: 'center', inline: 'start' })
+      myRow.current?.focus({ preventScroll: true })
+    })
+  }
   async function download(kind: string) {
     setError('')
     setBusy(true)
@@ -291,32 +314,39 @@ function Standings({ c, board, virtual, entry }: { c: Details; board: Board; vir
   return <div className="card stack">
     <div className="row ct-spread">
       <div>
-        <h2 className="row"><Trophy />{virtual ? 'Bảng điểm thi ảo' : 'Bảng xếp hạng'}
-          <span className="badge">{final ? 'Đã chốt' : 'Tạm thời'}</span>
+        <h2 className="row"><Trophy />{virtual ? 'Bảng xếp hạng thi ảo' : 'Bảng xếp hạng'}
+          <span className="badge">{(replay ? replay.frozen : c.frozen) ? 'Đóng băng' : final ? 'Đã chốt' : 'Tạm thời'}</span>
         </h2>
-        <p className="muted">Cập nhật {new Date(c.now).toLocaleTimeString('vi-VN')}</p>
+        <p className="muted">{replay
+          ? (replay.finished ? 'Kết quả sau ' : 'Phát lại đến ') + clockText(replay.elapsed) + ' · ' + dateTime(replay.replay_at)
+          : 'Cập nhật ' + new Date(c.now).toLocaleTimeString('vi-VN')}</p>
       </div>
-      {!virtual && <div className="row">
-        <input type="search" aria-label="Lọc bảng xếp hạng" placeholder={c.team ? 'Tên đội' : 'Tên thí sinh'} value={query} onChange={e => setQuery(e.target.value)} />
-        {c.exports.map(k => <button disabled={busy} className="btn" key={k} onClick={() => void download(k)}>
+      <div className="row ct-board-tools">
+        <input type="search" aria-label="Lọc bảng xếp hạng" placeholder={c.team ? (virtual ? 'Tên đội hoặc thí sinh' : 'Tên đội') : 'Tên thí sinh'} value={query} onChange={e => setQuery(e.target.value)} />
+        {replay && <button className="btn" onClick={jumpToMe}>Đến vị trí của tôi</button>}
+        {!virtual && c.exports.map(k => <button disabled={busy} className="btn" key={k} onClick={() => void download(k)}>
           <Download />{k === 'csv' ? 'Xuất CSV' : 'Bài nộp ZIP'}</button>)}
-      </div>}
+      </div>
     </div>
+    {replay?.frozen && <p className="ct-note"><Snowflake /> Điểm đối thủ đóng băng từ {dateTime(c.freeze!)} của kỳ thi gốc. Điểm của bạn vẫn cập nhật. Toàn bộ kết quả sẽ mở khi hết giờ.</p>}
+    {replay && board.rows.length === 1 && <p className="muted">Kỳ thi gốc chưa có thí sinh để so sánh.</p>}
     {error && <Loading error={error} />}
     {board.pending && <p className="ct-note">Có lượt chấm cần xử lý. Điểm được cập nhật khi có kết quả hợp lệ.</p>}
     {!rows.length ? <div className="empty">Chưa có kết quả phù hợp.</div> :
       <div className="table-wrap"><table className="ct-board">
-        <thead><tr><th>Hạng</th><th>{c.team && !virtual ? 'Đội' : 'Thí sinh'}</th><th>Điểm</th>
+        <thead><tr><th>Hạng</th><th>{c.team ? (virtual ? 'Đội / Thí sinh' : 'Đội') : 'Thí sinh'}</th><th>Điểm</th>
           <th>Thời gian ({c.format === 'ICPC' ? 'phút' : 'giây'})</th>
           {c.tasks.map((_, i) => <th key={i}>{taskLetter(i)}</th>)}
         </tr></thead>
-        <tbody>{rows.map(r => <tr key={r.entry_id} className={r.entry_id === entry?.id ? 'ct-mine' : ''}>
-          <td>#{r.rank}</td><td>{r.name}</td><td><b>{r.points}</b></td>
+        <tbody>{rows.map(r => <tr key={r.entry_id} className={r.entry_id === entry?.id ? 'ct-mine' : ''}
+          ref={virtual && r.entry_id === entry?.id ? myRow : undefined} tabIndex={virtual && r.entry_id === entry?.id ? -1 : undefined}>
+          <td>#{r.rank}</td><td>{r.name} {virtual && r.entry_id === entry?.id && <span className="ct-status ct-virtual">Bạn · Virtual</span>}</td><td><b>{r.points}</b></td>
           <td>{r.time}{r.penalty > 0 && <small>Phạt {r.penalty} phút</small>}</td>
           {r.cells.map((cell, i) => <td key={i} className={cell.solved ? 'ct-solved' : ''}>
             {cell.attempts ? <>
               {cell.first ? <Flag aria-label="Đạt tối đa đầu tiên" /> : cell.solved && <Check aria-label="Đạt tối đa" />}
-              {cell.points}<small>{cell.attempts} lượt{cell.pending && ' · Chờ'}</small>
+              {replay && cell.solved && c.format === 'ICPC' ? 'AC' : cell.points}
+              <small>{cell.attempts} lượt{replay && !!cell.wrong && ' · ' + cell.wrong + ' sai'}{cell.pending && ' · Chờ'}</small>
               {cell.points > 0 && <small>{Math.floor(cell.elapsed / 60)}′{cell.penalty ? ' + ' + cell.penalty + '′' : ''}</small>}
             </> : '—'}
           </td>)}
@@ -337,14 +367,24 @@ function ContestDetail(props: PageProps) {
   useEffect(() => {
     if (!data) return
     const next = [data.start, data.closes, data.freeze, data.end, data.practice?.end]
-      .flatMap(value => value ? [seconds(data.now, value)] : []).filter(value => value > 0 && value <= 8)
-    if (!next.length) return
-    const timer = window.setTimeout(reload, Math.min(...next) * 1000 + 50)
+      .flatMap(value => value ? [seconds(data.now, value)] : [])
+    if (wantVirtual && data.virtual_board && data.freeze) next.push(seconds(data.virtual_board.replay_at, data.freeze))
+    const boundary = Math.min(...next.filter(value => value > 0))
+    if (boundary > 8) return
+    const timer = window.setTimeout(reload, boundary * 1000 + 50)
     return () => window.clearTimeout(timer)
-  }, [data, reload])
+  }, [data, reload, wantVirtual])
   const c = data || (error && /fetch|network|load failed/i.test(error) ? previous : undefined)
   if (!c) return <Loading error={error} />
-  const virtual = wantVirtual && !!c.practice
+  if (wantVirtual && !c.virtual_board) return <div className="card stack">
+    <p>{c.reason || (props.user ? 'Không tìm thấy phiên thi ảo của bạn.' : 'Đăng nhập để xem phiên thi ảo của bạn.')}</p>
+    <div className="row">
+      {!props.user && <button className="btn primary" onClick={props.requireLogin}>Đăng nhập</button>}
+      <a className="btn" href={'#/' + path}>Về kỳ thi chính thức</a>
+    </div>
+  </div>
+  const virtual = wantVirtual && !!c.practice && !!c.virtual_board
+  const showTime = c.private ? timeVN : dateTime
   const entry = virtual ? c.practice : c.official
   const board = virtual && c.virtual_board ? c.virtual_board : c.board
   const playing = !!entry?.accepted && seconds(entry.start, c.now) >= 0 && seconds(c.now, entry.end) > 0 && !c.reason
@@ -352,6 +392,7 @@ function ContestDetail(props: PageProps) {
   return <>
     <div className="row ct-spread">
       <Back />
+      {c.private && <a className="btn" href="#/contests/mine">Cuộc thi của tôi</a>}
       {c.practice && <div className="tabs">
         <button className={!virtual ? 'active' : ''} onClick={() => go(path)}>Chính thức</button>
         <button className={virtual ? 'active' : ''} onClick={() => go(path + '/virtual')}>Phiên thi ảo</button>
@@ -363,15 +404,18 @@ function ContestDetail(props: PageProps) {
         <div>
           {virtual ? <span className="ct-status ct-live">Thi ảo cá nhân · Không Rating</span> : <Badges c={c} />}
           <h1>{c.title}</h1>
-          <div className="row ct-meta muted"><span><CalendarDays />{dateTime(entry?.start ?? c.start)} – {dateTime(entry?.end ?? c.end)}</span>
+          <div className="row ct-meta muted"><span><CalendarDays />{showTime(entry?.start ?? c.start)} – {showTime(entry?.end ?? c.end)}{c.private && ' (GMT+7)'}</span>
             <span><Clock3 />{duration(c)}</span></div>
         </div>
         {c.status === 'upcoming' ? <Clock label="Bắt đầu sau" now={c.now} target={c.start} /> :
-          c.status === 'live' || playing ? <Clock label="Thời gian còn lại" now={c.now} target={entry?.end ?? c.end} /> :
+          c.status === 'live' || playing ? <Clock label="Thời gian còn lại" now={c.now} target={entry?.end ?? c.end} begins={virtual ? entry?.start : undefined} /> :
           virtual && <span className="badge">Phiên đã hết giờ</span>}
       </div>
       {entry && <div className="ct-note">
-        <strong>{entry.rejected ? 'Bị từ chối' : !entry.accepted ? 'Chờ duyệt' : playing ? 'Đang thi' : 'Đã đăng ký'} · {entry.name}</strong>
+        <div className="row ct-spread">
+          <strong>{entry.rejected ? 'Bị từ chối' : !entry.accepted ? 'Chờ duyệt' : playing ? 'Đang thi' : virtual ? 'Đã thi' : 'Đã đăng ký'} · {entry.name}</strong>
+          {virtual && mine && <strong>Hạng mô phỏng #{mine.rank}/{board.rows.length} · {mine.points} điểm</strong>}
+        </div>
         {entry.team && <p>Đội hình · {entry.roster.join(', ')}</p>}
         {entry.reason && <p>{entry.reason}</p>}
       </div>}
@@ -382,13 +426,15 @@ function ContestDetail(props: PageProps) {
         <a className="btn primary" href={'#/' + path + '/virtual'}>Tiếp tục thi ảo<ArrowRight /></a>
       </div>}
     {c.reason && <div className="error">Cuộc thi đã bị hủy · {c.reason}</div>}
-    {c.frozen && <div className="ct-note row"><Snowflake />Bảng điểm đóng băng từ {dateTime(c.freeze!)}. Bài vẫn được chấm, kết quả mở lại khi hết giờ.</div>}
+    {c.controls && <RoomControls id={c.id} controls={c.controls} upcoming={c.status==='upcoming'}
+      ownEntry={entry?.id} reload={reload}/>}
+    {c.frozen && <div className="ct-note row"><Snowflake />Bảng điểm đóng băng từ {showTime(c.freeze!)}. Bài vẫn được chấm, kết quả mở lại khi hết giờ.</div>}
     <Rules c={c} />
     {!error && <Register {...props} c={c} reload={reload} />}
     <div className="ct-columns">
       <div className="card stack">
-        <h2>Bộ đề · {c.tasks.length} bài</h2>
-        {c.status === 'cancelled' ? <p className="muted">Bộ đề đã đóng.</p> : c.status === 'upcoming' || (c.status === 'live' && !entry?.accepted)
+        <h2>Bộ đề · {c.task_count ?? c.tasks.length} bài</h2>
+        {c.status === 'cancelled' ? <p className="muted">Bộ đề đã đóng.</p> : c.status === 'upcoming' || (c.status === 'live' && !entry?.accepted && !c.controls)
           ? <p className="muted">Đề mở khi cuộc thi bắt đầu cho đăng ký đã được chấp nhận.</p>
           : !c.tasks.length ? <p className="muted">Chưa có bài thi.</p> : c.tasks.map((task, i) =>
             <div className="ct-line" key={i}>
@@ -398,9 +444,9 @@ function ContestDetail(props: PageProps) {
                   <p className="muted">{mine && mine.cells[i] ? mine.cells[i].points + ' / ' : ''}{task.maximum} điểm{task.partial && ' · Có điểm phần'}</p>
                 </div>
               </div>
-              {task.code && (playing || (c.status === 'ended' && (!c.practice || seconds(c.now, c.practice.end) <= 0))) && !error &&
+              {task.code && (playing || !!c.controls || (c.status === 'ended' && (!c.practice || seconds(c.now, c.practice.end) <= 0))) && !error &&
                 <a className={playing ? 'btn primary' : 'btn'} href={'#/problem/' + task.code + (playing ? '/' + entry?.id : '')}>
-                  {playing ? 'Làm bài' : 'Luyện tập'}<ArrowRight /></a>}
+                  {playing ? 'Làm bài' : c.status === 'live' ? 'Xem đề' : 'Luyện tập'}<ArrowRight /></a>}
             </div>)}
       </div>
       <div className="card stack">
@@ -409,7 +455,7 @@ function ContestDetail(props: PageProps) {
         {c.announcements.map(a => <article key={a.id} className="ct-message">
           <strong>{a.code && 'Đính chính ' + a.code + ' · '}{a.title}</strong>
           <p className="ct-text">{a.text}</p>
-          <small className="muted">{dateTime(a.updated)} · {a.private ? 'Thí sinh' : 'Công khai'}{a.edited && ' · Đã sửa'}</small>
+          <small className="muted">{showTime(a.updated)} · {c.private ? 'Trong phòng' : a.private ? 'Thí sinh' : 'Công khai'}{a.edited && ' · Đã sửa'}</small>
         </article>)}
       </div>
     </div>
@@ -510,8 +556,10 @@ export default function Contests(props: PageProps) {
   const { parts, user, requireLogin } = props
   const teams = parts[0] === 'teams'
   const history = parts[1] === 'history'
+  const roomPage = parts[0] === 'invite' || ['new','mine'].includes(parts[1]) ||
+    (parts[2] === 'edit' && /^\d{1,18}$/.test(parts[1]))
   return <div className="ct-root stack" key={parts.join('/') + '-' + (user?.id ?? 0)}>
-    {(teams || history) && !user ? <div className="card stack">
+    {roomPage ? <PrivatePage {...props}/> : (teams || history) && !user ? <div className="card stack">
       <h1>{teams ? 'Đội của tôi' : 'Lịch sử thi'}</h1>
       <p>Đăng nhập để xem {teams ? 'đội và lời mời của bạn' : 'các lượt thi của bạn'}.</p>
       <div className="row"><button className="btn primary" onClick={requireLogin}>Đăng nhập</button><Back /></div>

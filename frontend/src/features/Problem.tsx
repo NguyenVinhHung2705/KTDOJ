@@ -1,28 +1,96 @@
 import { useEffect, useRef, useState } from 'react'
-import CodeMirror from '@uiw/react-codemirror'
-import { cpp } from '@codemirror/lang-cpp'
-import { python } from '@codemirror/lang-python'
-import { oneDark } from '@codemirror/theme-one-dark'
+import { EditorSettings, SolutionEditor, useEditorPreferences } from './editor/Editor'
+import { SnippetDialog, useSnippets } from './editor/Snippets'
 import {
-  ArrowLeft, Check, Clock, Copy, Download, FileText, Import, Play, Send, Database, Trash2, Bookmark,
-  History, Moon, Sun, RefreshCw, CloudCheck, ChevronRight,
+  ArrowLeft, Check, Clock, Copy, Download, FileText, Import, Play, CloudUpload, Database, Trash2, Bookmark,
+  History, Moon, Sun, RefreshCw, CloudCheck, ChevronLeft, ChevronRight, Settings, Braces, Shuffle,
+  List, MessagesSquare, FolderPlus, Tags, CodeXml, LogIn,
 } from 'lucide-react'
-import MathText from './MathText'
+import ProblemContent from './ProblemContent'
+import ProblemPresence from './ProblemPresence'
 import { api, useApi, go, dateTime, type PageProps } from '../api/client'
 import { Level } from './Catalog'
 import { Verdict } from './Result'
 import { TestInputs, useTestCases, invalidCase, type Sample } from './TestCases'
 import { PreviewResults, usePreviews } from './PreviewResults'
 import SolveLayout, { type Desk } from './SolveLayout'
-import { useDraft, bytes, type Language } from './useDraft'
+import { useDraft, bytes } from './useDraft'
+import { acceptedFiles, languageName, type Compiler } from './languages'
 
-const extensions={CPP17:[cpp()], PY3:[python()]}
+type Exam = {
+  id:number; entry:number; virtual:boolean; title:string; deadline:string
+  maximum:number; format:string; partial:boolean
+}
 type Task = {
-  code:string; title:string; languages:Partial<Record<Language,string>>; samples:Sample[]
+  code:string; title:string; languages:Partial<Record<Compiler,string>>; samples:Sample[]
   difficulty:string; topic:string; seconds:number; memory:number; locked:boolean; points:number
   credit?:{url:string;author:string;license:string;tags:string;algorithm:string}; statement:string; input:string; output:string; hint:string; solution:string; source:string
-  lists:string[]; version:number; partial:boolean
-  exam?:{id:number; virtual:boolean; title:string; deadline:string; maximum:number; format:string; partial:boolean}
+  lists:string[]; version:number; partial:boolean; subtasks?:Record<string,number>
+  now:string; sessions:Exam[]; exam:Exam|null
+}
+
+// Countdowns tick every second. The editor only needs to update when a session ends.
+function useServerClock(now:string, sessions?:Exam[]) {
+  const [time,setTime]=useState(()=>Date.parse(now))
+  useEffect(()=>{
+    if(sessions?.length===0)return
+    const offset=Date.parse(now)-Date.now()
+    let timer:number
+    const tick=()=>{
+      window.clearTimeout(timer)
+      const current=Date.now()+offset
+      setTime(current)
+      const next=sessions
+        ? Math.min(...sessions.map(s=>Date.parse(s.deadline)-current).filter(ms=>ms>0))
+        : 1000
+      if(Number.isFinite(next))timer=window.setTimeout(tick,Math.min(next,2147483647))
+    }
+    tick()
+    document.addEventListener('visibilitychange',tick)
+    return ()=>{
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange',tick)
+    }
+  },[now,sessions])
+  return time
+}
+
+function remaining(ms:number) {
+  const seconds=Math.max(0,Math.ceil(ms/1000))
+  return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
+    .map(n=>String(n).padStart(2,'0')).join(':')
+}
+
+function SessionPicker({p,reload}:{p:Task;reload:()=>void}) {
+  const time=useServerClock(p.now)
+  const sessions=p.sessions.filter(s=>Date.parse(s.deadline)>time)
+  const single=sessions.length===1
+  return <section className="card stack sd-sessions">
+    <a className="link" href="#/problems"><ArrowLeft size={16}/> Kho bài tập</a>
+    <h1>{p.title}</h1>
+    {!sessions.length ? <>
+      <p>Cuộc thi đã kết thúc.</p>
+      <button className="btn primary" onClick={reload}>Luyện tập</button>
+    </> : <>
+      <p>{single ? 'Bạn đang làm bài này trong một cuộc thi.' : 'Bài này có trong nhiều cuộc thi bạn đang tham gia. Hãy chọn nơi nộp bài.'}</p>
+      {sessions.map(s=><div className="sd-session" key={s.entry}>
+        <div className="sd-session-info">
+          <h2>{s.title}</h2>
+          <small>#{s.id} · {s.virtual?'Thi ảo · ':''}{s.format} · {s.maximum} điểm</small>
+          <span><Clock size={15}/> Còn {remaining(Date.parse(s.deadline)-time)}</span>
+        </div>
+        <a className="btn primary" href={'#/problem/'+encodeURIComponent(p.code)+'/'+s.entry}
+          aria-label={single?'Tiếp tục thi':'Chọn '+s.title+' #'+s.id}>{single?'Tiếp tục thi':'Chọn cuộc thi'}</a>
+      </div>)}
+      <small>Mỗi phiên thi có bản nháp và lịch sử nộp bài riêng.</small>
+    </>}
+  </section>
+}
+
+function ExamClock({exam,now}:{exam:Exam;now:string}) {
+  const time=useServerClock(now)
+  const left=Date.parse(exam.deadline)-time
+  return <small className="sd-countdown" title={'Hạn nộp '+dateTime(exam.deadline)}>Còn {remaining(left)}</small>
 }
 
 function CopyText({value}:{value:string}) {
@@ -50,10 +118,12 @@ function Discussion({path,user,requireLogin}:{path:string}&PageProps){
     {data&&!data.items.length&&<p className="muted">Chưa có thảo luận.</p>}</div>
 }
 
-function Statement({p,path,user,requireLogin}:{p:Task;path:string}&PageProps){
+function Statement({p,path,user,requireLogin,ended,discuss,write}:{p:Task;path:string;ended:boolean;discuss:()=>void;write:()=>void}&PageProps){
   const [label,setLabel]=useState('Đã lưu'), [err,msg]=useState('')
   const [lists,setLists]=useState(p.lists)
   const [saving,setSaving]=useState(false)
+  const [organizing,organize]=useState(false)
+  const saved=lists.includes('Đã lưu')
   const save=async (name:string,saved:boolean)=>{
     if(!user)return requireLogin()
     if(saving)return
@@ -65,40 +135,61 @@ function Statement({p,path,user,requireLogin}:{p:Task;path:string}&PageProps){
       msg('')
     }catch(e){msg((e as Error).message)}finally{setSaving(false)}
   }
-  return <div className="stack sd-reading">
-    <div className="row between"><h1>{p.title}</h1><Level level={p.difficulty}/></div>
-    <div className="row muted sd-meta"><b>{p.exam?p.exam.maximum+' điểm '+p.exam.format:p.points+' điểm'}</b>
-      <span>{p.topic}</span><span><Clock size={14}/> {p.seconds} s</span><span><Database size={14}/> {p.memory} MiB</span></div>
-    {p.locked&&<div className="notice">Gợi ý, lời giải và thảo luận tạm đóng khi thi.{!p.exam&&' Hãy mở bài từ cuộc thi để nộp.'}</div>}
-    <div className="prose"><MathText text={p.statement}/></div>
-    <h3>Dữ liệu vào</h3><div className="prose"><MathText text={p.input}/></div>
-    <h3>Dữ liệu ra</h3><div className="prose"><MathText text={p.output}/></div>
+  return <>
+    <div className="stack sd-reading">
+    <h1>{p.title}</h1>
+    <div className="row muted sd-meta"><Level level={p.difficulty}/>
+      <span><Tags size={14}/>{p.topic}</span>
+      <b>{p.exam?p.exam.maximum+' điểm '+p.exam.format:p.points+' điểm'}</b>
+      <span><Clock size={14}/> {p.seconds} s</span><span><Database size={14}/> {p.memory} MiB</span></div>
+    {p.locked&&<div className="notice">Gợi ý, lời giải và thảo luận tạm đóng khi thi.</div>}
+    <ProblemContent statement={p.statement} input={p.input} output={p.output}
+      compact={p.credit?.url.startsWith('https://oj.vnoi.info/')||p.code.startsWith('vnoj-')}>
+    {p.subtasks&&Object.keys(p.subtasks).length>0&&(p.exam?.partial??p.partial)&&<div className="bubble stack">
+      <b>Điểm theo subtask</b>
+      <div className="row">{Object.entries(p.subtasks).map(([name,points])=>
+        <span className="badge" key={name}>{name} · {+(points*(p.exam?.maximum??p.points)/p.points).toFixed(3)} điểm</span>)}</div>
+      <small>Đúng tất cả test trong nhóm để nhận điểm nhóm đó. Ví dụ không tính điểm.</small>
+    </div>}
     {p.samples.map((s:Sample,i:number)=><div key={i} className="split samples">
       {(['input','output'] as const).map(k=><div className="bubble" key={k}><div className="row between"><b>{k==='input'?'Input':'Output'} {i+1}</b><CopyText value={s[k]}/></div><pre>{s[k]}</pre></div>)}
     </div>)}
+    </ProblemContent>
     <small>{p.credit && <><a href={p.credit.url} target="_blank" rel="noreferrer">Đề gốc</a> · {[p.credit.author,p.credit.license,p.credit.tags].filter(Boolean).map(x=>x+' · ')}</>}{!p.credit&&p.source&&!p.source.startsWith('KTDOJ · Bài tự biên soạn')&&p.source+' · '}{(p.exam?.partial??p.partial)?'Tính điểm thành phần':'Cần đúng toàn bộ'}</small>
-    <div className="row"><a className="btn" href={'/api/'+path+'/pdf/'} target="_blank" rel="noreferrer"><FileText size={15}/>Xem PDF</a>
-      <a className="btn" href={'/api/'+path+'/pdf/?download=1'}><Download size={15}/>Tải đề</a>
     </div>
-    <div className="row"><input className="grow" aria-label="Tên danh sách" value={label} onChange={e=>setLabel(e.target.value)} maxLength={60}/>
-    <button className="btn" disabled={saving} onClick={()=>save(label,true)}><Bookmark size={15}/>Lưu vào danh sách</button></div>
-    <div className="row">{lists.map((name:string)=><button className="badge" title="Bỏ lưu" key={name} onClick={()=>save(name,false)}>{name} ×</button>)}</div>
+    {organizing&&<div className="sd-collections">
+      <div className="row"><input className="grow" aria-label="Tên danh sách" value={label} onChange={e=>setLabel(e.target.value)} maxLength={60}/>
+      <button className="btn" disabled={saving||!label.trim()} onClick={()=>save(label,true)}>Lưu vào danh sách</button></div>
+      <div className="row">{lists.map((name:string)=><button className="badge" title="Bỏ lưu" key={name} onClick={()=>save(name,false)}>{name} ×</button>)}</div>
+    </div>}
     {err&&<div className="error">{err}</div>}
-  </div>
+    <div className="sd-foot">
+      {!ended&&<button className="btn primary sd-write" title={user?'Mở trình soạn thảo':'Đăng nhập để viết mã'} onClick={write}><CodeXml size={15}/>Viết mã</button>}
+      <button className="icon" disabled={saving} aria-pressed={saved} aria-label={saved?'Bỏ lưu bài':'Lưu bài'}
+        title={saved?'Bỏ lưu bài':'Lưu bài'} onClick={()=>save('Đã lưu',!saved)}><Bookmark size={16} fill={saved?'currentColor':'none'}/></button>
+      <button className="icon" aria-expanded={organizing} aria-label="Quản lý danh sách" title="Quản lý danh sách"
+        onClick={()=>user?organize(!organizing):requireLogin()}><FolderPlus size={16}/></button>
+      {!p.locked&&<button className="icon" title="Thảo luận" aria-label="Mở thảo luận" onClick={discuss}><MessagesSquare size={16}/></button>}
+      <a className="icon" aria-label="Xem PDF" title="Xem PDF" href={'/api/'+path+'/pdf/'} target="_blank" rel="noreferrer"><FileText size={16}/></a>
+      <a className="icon" aria-label="Tải đề" title="Tải đề" href={'/api/'+path+'/pdf/?download=1'}><Download size={16}/></a>
+      <ProblemPresence path={path} userId={user?.id} entry={p.exam?.entry} ended={ended}/>
+    </div>
+  </>
 }
 
-function Submissions({code,mine}:{code:string;mine:boolean}){
-  const {data,error,reload}=useApi('submissions?problem='+encodeURIComponent(code)+'&mine='+(mine?'1':'0'))
+function Submissions({code,mine,entry}:{code:string;mine:boolean;entry:string|null}){
+  const scope=entry||'practice'
+  const {data,error,reload}=useApi('submissions?problem='+encodeURIComponent(code)+'&mine='+(mine?'1&entry='+scope:'0'))
   return <div className="stack">
-    <div className="row between"><b>{mine?'Bài đã nộp của tôi':'Bài nộp công khai'}</b>
+    <div className="row between"><b>{mine?(entry?'Bài nộp trong phiên thi này':'Bài nộp luyện tập'):'Bài nộp công khai'}</b>
       <button className="icon" aria-label="Cập nhật bài nộp" onClick={reload}><RefreshCw size={16}/></button></div>
     {error?<p className="error">{error}</p>:!data?<small>Đang tải…</small>:
       data.items.length===0?<p>Chưa có bài nộp.</p>:data.items.map((s:any)=>
         <a className="row between bubble" href={'#/submission/'+s.id} key={s.id}>
-          <span>#{s.id} · {s.language}{s.entry?' · Thi':''}</span>
+          <span>#{s.id} · {languageName(s.language)}{s.entry?' · Thi':''}</span>
           <small>{dateTime(s.created)}</small><Verdict item={s}/>
         </a>)}
-    <a href={'#/submissions/'+code} className="link"><History size={16}/>Bài nộp của đề này</a>
+    <a href={'#/submissions/'+code+(mine?'/'+scope:'')} className="link"><History size={16}/>Xem lịch sử nộp bài</a>
   </div>
 }
 
@@ -107,17 +198,73 @@ export default function Problem(props:PageProps) {
   const path='problems/'+encodeURIComponent(parts[1])
   const {data,error,reload}=useApi<Task>(path+(parts[2]?'?entry='+encodeURIComponent(parts[2]):''))
   if(!data)return <div className={error?'error':'empty'}>{error||'Đang tải đề bài…'}
-    {error&&<button className="link" onClick={reload}>Thử lại</button>}</div>
+    {error&&<button className="link" onClick={reload}>Thử lại</button>}
+    {error&&parts[2]&&<a className="btn" href={'#/problem/'+encodeURIComponent(parts[1])}>Mở từ kho bài tập</a>}</div>
+  if(!parts[2]&&data.locked)return <SessionPicker p={data} reload={reload}/>
   return <Workspace {...props} p={data} path={path}/>
+}
+
+function PracticeNavigation({code}:{code:string}){
+  const [loading,setLoading]=useState(false)
+  const [error,setError]=useState('')
+  const live=useRef(true)
+  useEffect(()=>{live.current=true;return ()=>{live.current=false}},[])
+  async function jump(direction:number){
+    setLoading(true);setError('')
+    try{
+      const {items}=await api<{items:{code:string;ac:number}[]}>('problems')
+      if(!live.current)return
+      items.sort((a,b)=>b.ac-a.ac||a.code.localeCompare(b.code,'vi',{numeric:true}))
+      const index=items.findIndex(p=>p.code===code)
+      if(items.length<2||index<0){setError('Chưa có bài khác.');return}
+      const step=direction||1+Math.floor(Math.random()*(items.length-1))
+      go('problem/'+encodeURIComponent(items[(items.length+index+step)%items.length].code))
+    }catch(e){if(live.current)setError((e as Error).message)}
+    finally{if(live.current)setLoading(false)}
+  }
+  return <>
+    <a href="#/problems" className="sd-back" title="Kho bài tập" aria-label="Kho bài tập"><List size={18}/><span>Kho bài tập</span></a>
+    <div className="sd-jump">
+      <button className="icon" title="Bài trước" aria-label="Bài trước" disabled={loading} onClick={()=>jump(-1)}><ChevronLeft size={17}/></button>
+      <button className="icon" title="Bài tiếp theo" aria-label="Bài tiếp theo" disabled={loading} onClick={()=>jump(1)}><ChevronRight size={17}/></button>
+      <button className="icon" title="Bài ngẫu nhiên" aria-label="Bài ngẫu nhiên" disabled={loading} onClick={()=>jump(0)}><Shuffle size={16}/></button>
+    </div>
+    {error&&<button className="sd-jump-error" onClick={()=>setError('')}>{error} ×</button>}
+  </>
 }
 
 function Workspace(props:PageProps & {p:Task;path:string}){
   const {p,path,user,requireLogin,parts}=props
-  const entry=parts[2]||null
+  const entry=p.exam?String(p.exam.entry):null
+  const time=useServerClock(p.now,p.sessions)
+  const ended=!!p.exam&&Date.parse(p.exam.deadline)<=time
+  const otherSessions=p.sessions.some(s=>s.entry!==p.exam?.entry&&Date.parse(s.deadline)>time)
+  const problemUrl='#/problem/'+encodeURIComponent(p.code)
   const scope='ktdoj:'+(user?.id??'guest')+':'+p.code+':'+(entry||'practice')
   const desk=useRef<Desk>(null)
-  const draft=useDraft(scope,p.languages)
-  const {source,filename,language}=draft
+  function loginToWrite(){
+    const destination=parts.map(encodeURIComponent).join('/')+'?editor=1'
+    go('login/'+encodeURIComponent(destination))
+  }
+  function write(){
+    desk.current?.open('code')
+    requestAnimationFrame(()=>document.querySelector<HTMLElement>('.sd-code .cm-content')?.focus({preventScroll:true}))
+  }
+  useEffect(()=>{
+    if(!user||entry||p.locked)return
+    try{localStorage.setItem('ktdoj:'+user.id+':last-practice',p.code)}catch{ /* Storage is optional. */ }
+  },[user?.id,entry,p.locked,p.code])
+  useEffect(()=>{
+    const query=new URLSearchParams(location.hash.split('?')[1])
+    if(query.get('editor')==='1')write()
+    else if(!p.locked&&query.get('discussion')==='1')desk.current?.open('discussion')
+  },[p.locked])
+  const settings=useRef<HTMLDialogElement>(null)
+  const snippetDialog=useRef<HTMLDialogElement>(null)
+  const snippets=useSnippets(user?.id??0)
+  const prefs=useEditorPreferences(user?.id??0)
+  const draft=useDraft(scope,p.languages,prefs.all)
+  const {source,filename,language,compiler}=draft
   const [dark,setDark]=useState(false)
   const tests=useTestCases(scope,p.samples,!!user)
   const preview=usePreviews()
@@ -128,14 +275,14 @@ function Workspace(props:PageProps & {p:Task;path:string}){
   const last=useRef({token:'',payload:''})
   const file=useRef<HTMLInputElement>(null)
   useEffect(()=>{live.current=true; return ()=>{live.current=false}},[])
-  const invalid=!p.languages[language]?'Chưa có ngôn ngữ khả dụng.':
+  const invalid=!p.languages[compiler]?'Chưa có ngôn ngữ khả dụng.':
     bytes(source)>65536?'Mã nguồn vượt 64 KiB.':source.includes('\0')?'Mã nguồn có ký tự không hợp lệ.':
     !source.trim()?'Hãy nhập mã nguồn.':''
   const badInput=invalidCase(tests.active)
-  const blocked=busy||draft.loading||(!entry&&p.locked)
-  const program={problem:p.code,entry,expected_user:user?.id??0,source,filename,language}
+  const blocked=busy||draft.loading||ended||(!entry&&(p.locked||!!parts[2]))
+  const program={problem:p.code,entry,expected_user:user?.id??0,source,filename,language:compiler}
   function run(all=false){
-    if(!user)return requireLogin()
+    if(!user)return loginToWrite()
     if(blocked||pending.current||preview.running||invalid)return
     const cases=all?tests.cases:[tests.active]
     const bad=cases.find(invalidCase)
@@ -149,7 +296,7 @@ function Workspace(props:PageProps & {p:Task;path:string}){
     void preview.play(program,cases,all?tests.selection:0)
   }
   async function submit(){
-    if(!user)return requireLogin()
+    if(!user)return loginToWrite()
     if(blocked||pending.current||invalid)return
     const body={...program,preview:false,stdin:''}
     const payload=JSON.stringify(body)
@@ -167,19 +314,27 @@ function Workspace(props:PageProps & {p:Task;path:string}){
     } finally {pending.current=false;lock(false)}
   }
   const title=<>
-    <a href={p.exam?'#/contests/'+p.exam.id+(p.exam.virtual?'/virtual':''):'#/problems'}
-      className="sd-back" title={p.exam?.title||'Kho bài tập'}><ArrowLeft size={16}/>{p.exam?.title||'Kho bài tập'}</a>
-    <ChevronRight size={14}/><strong title={p.title}>{p.code}</strong>
-    {p.exam&&<small>Hạn nộp {dateTime(p.exam.deadline)}</small>}
+    {p.exam?<a href={'#/contests/'+p.exam.id+(p.exam.virtual?'/virtual':'')}
+      className="sd-back" title={p.exam.title} aria-label={p.exam.title}><ArrowLeft size={16}/><span>{p.exam.title}</span></a>:
+      <PracticeNavigation code={p.code}/>}
+    <strong title={p.title}>{p.code}</strong>
+    {p.exam&&!ended&&<ExamClock exam={p.exam} now={p.now}/>}
+    {ended&&<small>Đã hết giờ</small>}
   </>
   const actions=<>
-    <button className="btn" disabled={blocked||!!invalid||badInput||preview.running} onClick={()=>run()} title={'Chạy '+tests.active.name}>
+    <button className="btn" disabled={blocked||!!invalid||badInput||preview.running} onClick={()=>run()} title={'Chạy '+tests.active.name+' · Không tính điểm'}>
       <Play size={15}/>{preview.running?'Đang chạy…':'Chạy thử'}</button>
-    <button className="btn primary" title={p.code+' · '+language} disabled={blocked||!!invalid} onClick={submit}>
-      <Send size={15}/>{busy?'Đang nộp…':entry?'Nộp bài thi':'Nộp bài'}</button>
+    <button className="btn primary" title={'Chấm điểm bằng bộ test chính thức · '+p.code+' · '+compiler} disabled={blocked||!!invalid} onClick={submit}>
+      <CloudUpload size={17}/>{busy?'Đang nộp…':entry?'Nộp bài thi':'Nộp bài'}</button>
   </>
   const issue = err||invalid||(badInput?tests.active.name+' có ô vượt 16 KiB hoặc chứa ký tự không hợp lệ.':'')
   const status=<>
+    {p.exam&&<div className={'sd-session-bar'+(ended?' ended':'')}>
+      <span>{ended?'Cuộc thi đã kết thúc':p.exam.virtual?'Thi ảo':'Đang thi'} · <b>{p.exam.title}</b> #{p.exam.id}</span>
+      {ended ? <a className="btn" href={problemUrl}>
+        {otherSessions?'Chọn phiên đang thi':'Luyện tập'}
+      </a> : otherSessions&&<a className="link" href={problemUrl}>Đổi cuộc thi</a>}
+    </div>}
     {issue&&<div className="sd-alert" role="alert">{issue}
       {err&&<button className="link" onClick={()=>msg('')}>Đóng</button>}
       {!err&&<button className="link" onClick={()=>desk.current?.open(invalid?'code':'input')}>Sửa</button>}
@@ -189,40 +344,54 @@ function Workspace(props:PageProps & {p:Task;path:string}){
   </>
   const code=<div className="editor">
     <div className="sd-editor-tools">
-      <select aria-label="Ngôn ngữ" value={language} disabled={!draft.options.length||draft.loading}
-        onChange={e=>draft.change(e.target.value as Language)}>
-        {!draft.options.length&&<option value={language}>Tạm ngừng</option>}
+      <select aria-label="Ngôn ngữ" value={compiler} title={p.languages[compiler]} disabled={!draft.options.length||draft.loading}
+        onChange={e=>draft.change(e.target.value as Compiler)}>
+        {!draft.options.length&&<option value={compiler}>Tạm ngừng</option>}
         {draft.options.map(k=><option value={k} key={k}>{p.languages[k]}</option>)}
       </select>
       <div className="row">
         {user&&<>
+          <button className="link sn-button" title="Snippet của tôi" onClick={()=>{
+            snippetDialog.current?.showModal()
+            snippetDialog.current?.querySelector('input')?.focus()
+          }}>
+            <Braces size={15}/>Snippet</button>
           <button className="link" disabled={draft.loading} onClick={()=>file.current?.click()}><Import size={15}/>Mở tệp</button>
-          <input ref={file} hidden type="file" accept=".cpp,.py" onChange={e=>{
+          <input ref={file} hidden type="file" accept={acceptedFiles} onChange={e=>{
             const picked=e.target.files?.[0];if(picked)draft.upload(picked);e.target.value=''
           }}/>
         </>}
         <CopyText value={source}/>
+        {user&&<button className="icon" aria-label="Cài đặt trình soạn thảo" title="Cài đặt trình soạn thảo"
+          onClick={()=>settings.current?.showModal()}><Settings size={16}/></button>}
         <button className="icon" aria-label={dark?'Nền sáng':'Nền tối'} title={dark?'Nền sáng':'Nền tối'} onClick={()=>setDark(!dark)}>
           {dark?<Sun size={16}/>:<Moon size={16}/>}</button>
       </div>
     </div>
-    {!user&&<button className="sd-login link" onClick={requireLogin}>Đăng nhập để viết và chạy mã</button>}
+    {!user&&<button className="sd-login link" onClick={loginToWrite}><LogIn size={15}/>Đăng nhập để viết và chạy mã <ChevronRight size={15}/></button>}
     {draft.error&&<div role="alert" className="sd-alert">{draft.error}</div>}
-    <CodeMirror className="sd-mirror" readOnly={!user||draft.loading} key={language} value={source} onChange={v=>draft.update(v)}
-      height="100%" theme={dark?oneDark:'light'} extensions={extensions[language]} aria-label="Mã nguồn"/>
+    {user&&<EditorSettings dialog={settings} language={language} prefs={prefs}/>}
+    {user&&<SnippetDialog dialog={snippetDialog} language={language} snippets={snippets}
+      spaces={prefs.all[language].spaces} suggest={prefs.all[language].suggest}/>}
+    <SolutionEditor key={language} language={language} prefs={prefs.all[language]} dark={dark} readOnly={!user||draft.loading}
+      value={source} update={draft.update} snippets={snippets.all[language]}/>
     {user&&<div className="sd-caption">
       <span>{!draft.warning&&<CloudCheck size={14}/>} {filename||(draft.warning?'Chưa lưu':'Bản nháp trên trình duyệt')}</span>
+      <button className="sd-spaces" title="Chỉnh số dấu cách" onClick={()=>settings.current?.showModal()}>
+        Spaces: {prefs.all[language].spaces}
+      </button>
       <span>{bytes(source)} B</span>
     </div>}
   </div>
   const input=<TestInputs tests={tests} runAll={()=>run(true)} blocked={blocked||!!invalid||preview.running}/>
-  const result=<PreviewResults preview={preview} choose={tests.choose} cases={tests.cases} current={tests.active} language={language} source={source}/>
+  const result=<PreviewResults preview={preview} choose={tests.choose} cases={tests.cases} current={tests.active} language={compiler} source={source}
+    edit={write} run={()=>run()} disabled={blocked||!!invalid||badInput} submitLabel={entry?'Nộp bài thi':'Nộp bài'}/>
   const resource=(text:string)=>user?<div className="prose">{text||'Chưa công bố.'}</div>:
     <button className="link" onClick={requireLogin}>Đăng nhập để xem nội dung</button>
   return <SolveLayout ref={desk} storageKey={'ktdoj:desk:v1:'+(user?.id??'guest')+':'+(p.locked?'locked':'open')}
-    title={title} actions={actions} status={status} panels={{
-      statement:<Statement {...props}/>,code,input,result,
-      history:<Submissions code={p.code} mine={!!user}/>,
+    title={title} actions={actions} status={status} clockScope={scope} panels={{
+      statement:<Statement {...props} ended={ended} write={user?write:loginToWrite} discuss={()=>desk.current?.open('discussion')}/>,code,input,result,
+      history:<Submissions code={p.code} mine={!!user} entry={entry}/>,
       ...(!p.locked?{hint:resource(p.hint),solution:resource(p.solution),discussion:<Discussion {...props} path={path+'/comments'}/>}:{})
     }}/>
 }

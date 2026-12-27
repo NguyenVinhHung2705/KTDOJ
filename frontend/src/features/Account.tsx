@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Eye, EyeOff, LogOut, ShieldCheck, Contact } from 'lucide-react'
 import { api, type PageProps } from '../api/client'
+import { AvatarEditor } from './Avatar'
 
 function Secret({name,label,current=false}:{name:string;label:string;current?:boolean}) {
   const [show,setShow]=useState(false)
@@ -89,7 +90,7 @@ export function VerificationPage({token, pending, onLogin}:{
   </form>
 }
 
-export function AuthPage({mode,enter,refresh}:{mode:string;enter:(mode:string)=>void;refresh:()=>void}) {
+export function AuthPage({mode,enter,refresh,returnTo}:{mode:string;enter:(mode:string)=>void;refresh:()=>void;returnTo:string}) {
   const [err,msg]=useState(''), [notice,note]=useState(''), [busy,setBusy]=useState(false)
   const [pending,setPending]=useState<Pending>()
   if(pending)return <VerificationPage pending={pending} onLogin={()=>enter('login')}/>
@@ -115,6 +116,7 @@ export function AuthPage({mode,enter,refresh}:{mode:string;enter:(mode:string)=>
   return <form className="auth-page card stack" onSubmit={submit} aria-busy={busy}>
     <img className="school-logo" src="/logo.jpg" width="62" height="62" alt="KTDOJ"/>
     <h1>{title}</h1>
+    {login&&returnTo.startsWith('problem/')&&<p className="auth-context">Sau khi đăng nhập, bạn sẽ quay lại bài <b>{returnTo.split(/[/?]/)[1]}</b> để viết mã và nộp bài.</p>}
     {!forgot&&<label className="field">Tên đăng nhập<input autoFocus name="username" autoComplete="username" required maxLength={login?150:32}/></label>}
     {!login&&<label className="field">Email<input autoFocus={forgot} name="email" type="email" autoComplete="email" required/></label>}
     {mode==='register'&&<Passwords/>}
@@ -152,6 +154,7 @@ export default function Account({parts,user,refresh,requireLogin}:PageProps) {
     {!user&&!reset&&<button className="btn primary" onClick={requireLogin}><LogOut size={16}/>Đăng nhập</button>}
     {user&&!reset&&<form className="card stack" onSubmit={submit('account/profile')}>
       <h2 className="row"><Contact/> Hồ sơ của bạn</h2>
+      <AvatarEditor user={user} refresh={refresh} showLabel/>
       <div className="muted">{user.username} · {user.email}</div>
       <label className="field">Tên hiển thị<input name="name" defaultValue={user.name} maxLength={150}/></label>
       <label className="field">Giới thiệu<textarea name="bio" defaultValue={user.bio} rows={3} maxLength={350}/></label>

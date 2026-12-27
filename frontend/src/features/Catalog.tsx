@@ -1,14 +1,19 @@
 import { useState, useRef, useEffect } from 'react'
-import { SlidersHorizontal, Bookmark, Search, Shuffle, CheckCircle2, CircleDashed, ChevronDown, ChevronUp } from 'lucide-react'
+import { SlidersHorizontal, Bookmark, Search, Shuffle, CheckCircle2, CircleDashed, ChevronDown, ChevronUp,
+  ArrowRight, Boxes, BookOpen, Check, ChevronRight, CodeXml, Flag, History, Library, Route, SearchX, X } from 'lucide-react'
 import './Catalog.css'
 import { api, go, useApi, type PageProps } from '../api/client'
 
-type Item = { code:string; title:string; points:number; topic:string; difficulty:string; status:string; hasSolution:boolean; total:number; ac:number; lists:string[] }
+export type CatalogItem = { code:string; title:string; points:number; topic:string; difficulty:string; status:string; hasSolution:boolean; total:number; ac:number; lists:string[] }
+type Item=CatalogItem
 const levels = ['Dễ','Trung bình','Khó']
 const columns = [
-  ['code','Mã bài'], ['title','Tên bài'], ['topic','Chủ đề'], ['points','Điểm'], ['rate','% AC'], ['ac','# AC'],
+  ['code','Mã bài'], ['title','Tên bài'], ['topic','Chủ đề'], ['points','Điểm'], ['rate','Tỷ lệ đúng'], ['ac','Lượt đúng'],
 ] as const
 type SortKey = typeof columns[number][0]
+type Sort={key:SortKey;descending:boolean}
+type View={userId:number;q:string;topic:string;level:string;status:string;list:string;sort:Sort
+  extended:boolean;min:string;max:string;ac:string;editorial:boolean;blind:boolean;page:number}
 const numeric = (key:SortKey)=>key==='points'||key==='rate'||key==='ac'
 const normal = (s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d')
 const ratio = (p:Item)=>p.total ? p.ac/p.total : -1
@@ -16,23 +21,71 @@ export function Level({level}:{level:string}) {
   return <span className={'badge level'+levels.indexOf(level)}>{level}</span>
 }
 
+export function practiceOrder(a:Item,b:Item){
+  return levels.indexOf(a.difficulty)-levels.indexOf(b.difficulty)
+    || Number(b.topic==='Nhập môn')-Number(a.topic==='Nhập môn')
+    || a.points-b.points || b.ac-a.ac
+}
+
+function PracticeCard({items,userId,blind}:{items:Item[];userId:number;blind:boolean}){
+  let last=''
+  try {if(userId)last=localStorage.getItem('ktdoj:'+userId+':last-practice')||''}catch{ /* Optional browser preference. */ }
+  const remaining=items.filter(p=>p.status!=='solved')
+  const resume=remaining.find(p=>p.code===last)??remaining.find(p=>p.status==='tried')
+  const next=resume??remaining.reduce<Item|undefined>((best,item)=>!best||practiceOrder(item,best)<0?item:best,undefined)
+  if(!next)return <div className="practice-pick complete">
+    <span className="pick-label"><CheckCircle2 size={17}/>Đã giải hết kho bài</span>
+    <a className="btn primary" href="#/contests">Thử sức với cuộc thi <ArrowRight size={16}/></a>
+  </div>
+  return <div className="practice-pick">
+    <div className="pick-art" aria-hidden="true"><CodeXml size={27}/><i><Check size={13} strokeWidth={3}/></i></div>
+    <span className="pick-label">{resume?<History size={16}/>:<Flag size={16}/>}
+      {resume?'Làm tiếp':remaining.length===items.length?'Bài đầu tiên':'Gợi ý tiếp theo'}</span>
+    <h2>{next.title}</h2>
+    <div className="pick-meta"><Level level={next.difficulty}/>{!blind&&<span>{next.topic}</span>}<span>{next.points} điểm</span></div>
+    <a className="btn primary" href={'#/problem/'+encodeURIComponent(next.code)} title={next.title} aria-label={(resume?'Tiếp tục ':'Bắt đầu ')+next.title}>
+      {resume?'Tiếp tục':'Bắt đầu'}<ArrowRight size={17}/></a>
+  </div>
+}
+
+function Explore(){
+  return <aside className="card catalog-explore" aria-label="Khám phá">
+    <h2>Khám phá</h2>
+    {([
+      ['learn','Lộ trình học','Chọn bài theo mục tiêu',Route],
+      ['visualize','Trực quan thuật toán','Xem từng bước chạy',Boxes],
+      ['knowledge','Tài liệu học tập','Đọc tài liệu được chia sẻ',Library],
+    ] as const).map(([path,title,detail,Icon])=>
+      <a href={'#/'+path} key={path}><i><Icon size={19}/></i><span><b>{title}</b><small>{detail}</small></span><ChevronRight size={16}/></a>)}
+  </aside>
+}
+
 export default function Catalog({user,requireLogin}:PageProps) {
   const {data,error,reload} = useApi<{items:Item[];labels:string[]}>('problems')
   const search = useRef<HTMLInputElement>(null)
-  const [q,query]=useState(''), [topic,filter]=useState(''), [level,difficulty]=useState(''), [status,setStatus]=useState('')
-  const [list,setList]=useState(''), [err,msg]=useState('')
-  const [sort,order]=useState<{key:SortKey;descending:boolean}>({key:'ac',descending:true})
+  const userId=user?.id??0
+  const [view]=useState<View|undefined>(()=>history.state?.catalog?.userId===userId?history.state.catalog:undefined)
+  const [q,query]=useState(view?.q??''), [topic,filter]=useState(view?.topic??''), [level,difficulty]=useState(view?.level??''), [status,setStatus]=useState(view?.status??'')
+  const [list,setList]=useState(()=>view?.list??(user&&new URLSearchParams(location.hash.split('?')[1]).get('saved')==='1'?'Đã lưu':'')), [err,msg]=useState('')
+  const [sort,order]=useState<Sort>(view?.sort??{key:'ac',descending:true})
   function sortBy(key:SortKey) {
     order(previous=>({key,descending:previous.key===key?!previous.descending:numeric(key)}))
   }
   useEffect(()=>{
-    const focus=(e:KeyboardEvent)=>{if(e.key==='/'&&!document.querySelector('dialog[open]')&&document.activeElement!==search.current){e.preventDefault(); search.current?.focus()}}
+    const focus=(e:KeyboardEvent)=>{
+      if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||document.querySelector('dialog[open]'))return
+      if(document.activeElement?.closest('input,textarea,select,[contenteditable]'))return
+      e.preventDefault()
+      search.current?.focus()
+    }
     document.addEventListener('keydown',focus)
     return ()=>document.removeEventListener('keydown',focus)
   },[])
-  const [extended,toggle]=useState(false), [min,setMin]=useState(''), [max,setMax]=useState('')
-  const [ac,setAC]=useState(''), [editorial,setEditorial]=useState(false), [page,turn]=useState(1)
+  const [extended,toggle]=useState(view?.extended??false), [min,setMin]=useState(view?.min??''), [max,setMax]=useState(view?.max??'')
+  const [ac,setAC]=useState(view?.ac??''), [editorial,setEditorial]=useState(view?.editorial??false), [page,turn]=useState(view?.page??1)
+  const [blind,hideTopic]=useState(view?.blind??false)
   const [name,rename]=useState('')
+  const [saving,setSaving]=useState<string|null>(null)
   const changeList=async(action:string)=>{
     if(action==='delete'&&!window.confirm('Xóa danh sách “'+list+'” và các dấu lưu trong danh sách này?'))return
     const label=action==='create'?name.trim():list
@@ -41,14 +94,25 @@ export default function Catalog({user,requireLogin}:PageProps) {
       msg('');setList(action==='delete'?'Đã lưu':name.trim());rename('');reload()
     }catch(e){msg((e as Error).message)}
   }
-  useEffect(()=>turn(1),[q,topic,level,status,list,sort,min,max,ac,editorial])
+  // Keep private list names out of shared URLs. Only restore this history entry for its original user.
+  const criteria=JSON.stringify([q,topic,level,status,list,sort,min,max,ac,editorial])
+  const previous=useRef(criteria)
+  useEffect(()=>{
+    if(previous.current!==criteria){previous.current=criteria;turn(1)}
+  },[criteria])
+  useEffect(()=>{
+    const catalog:View={userId,q,topic,level,status,list,sort,extended,min,max,ac,editorial,blind,page}
+    history.replaceState({...history.state,catalog},'')
+  },[userId,q,topic,level,status,list,sort,extended,min,max,ac,editorial,blind,page])
   const all=data?.items||[]
   const topics=[...new Set(all.map(p=>p.topic))]
   const labels=[...new Set(['Đã lưu',...(data?.labels||[])])]
-  const rows=all.filter(p=>(!topic||p.topic===topic)&&(!level||p.difficulty===level)&&(!status||(p.status||'new')===status)
+  const pool=all.filter(p=>(!topic||p.topic===topic)&&(!level||p.difficulty===level)
     &&(!min||p.points>=Number(min))&&(!max||p.points<=Number(max))
     &&(!ac||ratio(p)*100>=Number(ac))&&(!editorial||p.hasSolution)
     &&(!list||p.lists.includes(list))&&normal(p.title+' '+p.code+' '+p.topic).includes(normal(q.trim())))
+  const solved=pool.filter(p=>p.status==='solved').length
+  const rows=pool.filter(p=>status==='unsolved'?p.status!=='solved':!status||(p.status||'new')===status)
   rows.sort((a,b)=>{
     const key=sort.key
     const difference=key==='rate'?ratio(a)-ratio(b):key==='ac'||key==='points'?a[key]-b[key]:a[key].localeCompare(b[key],'vi',{numeric:true})
@@ -56,73 +120,115 @@ export default function Catalog({user,requireLogin}:PageProps) {
   })
   const save=async (item:Item)=>{
     if(!user)return requireLogin()
+    if(saving)return
+    setSaving(item.code)
     const label=list||'Đã lưu'
-    try {msg('');await api('problems/'+item.code+'/bookmark',{saved:!item.lists.includes(label),label});reload()}
+    try {msg('');await api('problems/'+encodeURIComponent(item.code)+'/bookmark',{saved:!item.lists.includes(label),label});reload()}
     catch(e){msg((e as Error).message)}
+    finally{setSaving(null)}
   }
   const pages=Math.max(1,Math.ceil(rows.length/15))
   const currentPage=Math.min(page,pages)
-  const reset=()=>{setMin('');setMax('');setAC('');setEditorial(false);query('');filter('');difficulty('');setStatus('');setList('')}
-  return <div className="stack catalog">
-    <h1 className="visually-hidden">Kho bài tập</h1>
+  const reset=()=>{setMin('');setMax('');setAC('');setEditorial(false);query('');filter('');difficulty('');setStatus('')}
+  const conditions:[string,()=>void][]=[]
+  if(q.trim())conditions.push(['“'+q.trim()+'”',()=>query('')])
+  if(topic)conditions.push([topic,()=>filter('')])
+  if(level)conditions.push([level,()=>difficulty('')])
+  if(status)conditions.push([({solved:'Đã giải',tried:'Đã thử',new:'Chưa làm',unsolved:'Chưa giải'} as Record<string,string>)[status],()=>setStatus('')])
+  if(min)conditions.push(['Từ '+min+' điểm',()=>setMin('')])
+  if(max)conditions.push(['Đến '+max+' điểm',()=>setMax('')])
+  if(ac)conditions.push(['Tỷ lệ đúng ≥ '+ac+'%',()=>setAC('')])
+  if(editorial)conditions.push(['Có lời giải',()=>setEditorial(false)])
+  const filtered=conditions.length>0
+  const searchTarget=rows.find(p=>normal(p.code)===normal(q.trim()))??(rows.length===1?rows[0]:null)
+  const invalidRange=min&&max&&Number(min)>Number(max)
+  const visibleColumns=columns.filter(([key])=>!blind||key!=='topic')
+  return <div className="catalog">
+    <div className="row between catalog-head">
+      <div className="row"><h1>Kho bài tập</h1>{data&&<span role="status">{rows.length} bài</span>}</div>
+      <button type="button" className="btn random" aria-label="Chọn bài ngẫu nhiên" title="Chọn trong các bài đang hiển thị" disabled={!rows.length}
+        onClick={()=>go('problem/'+encodeURIComponent(rows[Math.floor(Math.random()*rows.length)].code))}><Shuffle size={16}/>Ngẫu nhiên</button>
+    </div>
+    <div className="catalog-side">
+      {!!all.length&&<PracticeCard items={all} userId={userId} blind={blind}/>}
+      <Explore/>
+    </div>
+    <div className="catalog-browser">
     <section className="catalog-filters" aria-label="Lọc bài tập">
       <div className="row filters">
-        <label className="search"><Search size={18}/><input ref={search} type="search" placeholder="Tìm tên hoặc mã bài…" aria-label="Tìm bài tập" value={q} onChange={e=>query(e.target.value)}/><kbd>/</kbd></label>
+        <label className="search"><Search size={18}/><input ref={search} type="search" placeholder="Tìm tên, mã bài hoặc chủ đề" aria-label="Tìm bài tập" value={q} autoComplete="off"
+          onChange={e=>query(e.target.value)}
+          onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&q.trim()&&searchTarget)go('problem/'+encodeURIComponent(searchTarget.code))}}/>
+          {!q&&<kbd>/</kbd>}</label>
         <select aria-label="Độ khó" value={level} onChange={e=>difficulty(e.target.value)}><option value="">Độ khó</option>{levels.map(l=><option key={l}>{l}</option>)}</select>
         <select aria-label="Chủ đề" className="topic-filter" value={topic} onChange={e=>filter(e.target.value)}><option value="">Chủ đề</option>{topics.map(t=><option key={t}>{t}</option>)}</select>
-        {user&&<select aria-label="Trạng thái" value={status} onChange={e=>setStatus(e.target.value)}><option value="">Trạng thái</option><option value="solved">Đã giải</option><option value="tried">Đã thử</option><option value="new">Chưa làm</option></select>}
-        <button className="btn primary" aria-label="Bộ lọc nâng cao" aria-expanded={extended} onClick={()=>toggle(!extended)}><SlidersHorizontal size={16}/><span>Nâng cao</span></button>
-        <button type="button" className="btn random" title="Chọn bài ngẫu nhiên" aria-label="Chọn bài ngẫu nhiên" disabled={!rows.length}
-          onClick={()=>go('problem/'+rows[Math.floor(Math.random()*rows.length)].code)}><Shuffle size={16}/><span>Ngẫu nhiên</span></button>
-        {list&&labels.length>1&&<select aria-label="Danh sách" value={list} onChange={e=>setList(e.target.value)}>{labels.map(l=><option key={l}>{l}</option>)}</select>}
+        {user&&<select aria-label="Trạng thái" value={status} onChange={e=>setStatus(e.target.value)}><option value="">Trạng thái</option><option value="unsolved">Chưa giải</option><option value="solved">Đã giải</option><option value="tried">Đã thử</option><option value="new">Chưa làm</option></select>}
+        <button className="btn" aria-label="Bộ lọc nâng cao" title="Bộ lọc nâng cao" aria-expanded={extended} onClick={()=>toggle(!extended)}><SlidersHorizontal size={16}/><span>Bộ lọc</span></button>
       </div>
       {extended&&<div className="row extra-filters">
         <label>Từ điểm<input type="number" min="0" value={min} onChange={e=>setMin(e.target.value)}/></label>
         <label>Đến điểm<input type="number" min="0" value={max} onChange={e=>setMax(e.target.value)}/></label>
-        <label>AC tối thiểu (%)<input type="number" min="0" max="100" value={ac} onChange={e=>setAC(e.target.value)}/></label>
+        <label>Tỷ lệ đúng tối thiểu (%)<input type="number" min="0" max="100" value={ac} onChange={e=>setAC(e.target.value)}/></label>
         <label><input type="checkbox" checked={editorial} onChange={e=>setEditorial(e.target.checked)}/> Có lời giải</label>
-        <button className="link" onClick={reset}>Đặt lại</button>
+        <label><input type="checkbox" checked={blind} onChange={e=>{hideTopic(e.target.checked);if(sort.key==='topic')order({key:'ac',descending:true})}}/> Ẩn cột chủ đề</label>
       </div>}
+      {filtered&&<div className="row filter-summary">
+        {conditions.map(([label,remove],i)=><button className="filter-chip" key={i} aria-label={'Bỏ lọc '+label} onClick={remove}><span>{label}</span><X size={13}/></button>)}
+        <button className="link" onClick={reset}>Xóa bộ lọc</button>
+      </div>}
+      {invalidRange&&<small role="alert">Điểm bắt đầu phải nhỏ hơn hoặc bằng điểm kết thúc.</small>}
     </section>
     <section className="card flush">
       <div className="collection">
         <div className="row between"><div className="tabs">
-          <button className={!list?'active':''} onClick={()=>setList('')}>Tất cả bài tập</button>
-          <button className={list?'active':''} onClick={()=>user?setList('Đã lưu'):requireLogin()}><Bookmark size={16}/> Đã lưu</button>
-        </div></div>
+          <button aria-pressed={!list} className={!list?'active':''} onClick={()=>setList('')}>Tất cả bài tập</button>
+          <button aria-pressed={!!list} className={list?'active':''} onClick={()=>user?setList(list||'Đã lưu'):requireLogin()}><Bookmark size={16}/> Đã lưu</button>
+        </div>
+          {user&&data&&<div className="practice-progress">
+            <progress aria-label="Tiến độ luyện tập" value={solved} max={pool.length||1}/>
+            <span>{solved}/{pool.length} đã giải</span>
+            <button className="link" aria-pressed={status==='unsolved'} onClick={()=>setStatus(status==='unsolved'?'':'unsolved')}>
+              {status==='unsolved'?'Bỏ lọc chưa giải':(pool.length-solved)+' bài chưa giải'}</button>
+          </div>}
+        </div>
         {list&&<div className="row lists">
-          <input placeholder="Tên danh sách" value={name} maxLength={60} onChange={e=>rename(e.target.value)}/>
+          {labels.length>1&&<select aria-label="Danh sách" value={list} onChange={e=>setList(e.target.value)}>{labels.map(l=><option key={l}>{l}</option>)}</select>}
+          <input aria-label="Tên danh sách" placeholder="Tên danh sách" value={name} maxLength={60} onChange={e=>rename(e.target.value)}/>
           <button className="btn" disabled={!name.trim()} onClick={()=>changeList('create')}>Tạo danh sách</button>
           {list!=='Đã lưu'&&<>
             <button className="btn" disabled={!name.trim()} onClick={()=>changeList('rename')}>Đổi tên</button>
             <button className="btn danger" onClick={()=>changeList('delete')}>Xóa danh sách</button></>}
         </div>}
-        {(topic||rows.length!==all.length)&&<div className="row muted">{topic&&<span className="badge">{topic}</span>}{rows.length} kết quả<button className="link" onClick={reset}>Xóa bộ lọc</button></div>}
+        <div className="catalog-sort">
+          <select aria-label="Sắp xếp theo" value={sort.key} onChange={e=>sortBy(e.target.value as SortKey)}>
+            {visibleColumns.map(([k,label])=><option key={k} value={k}>{label}</option>)}
+          </select>
+          <button className="btn" onClick={()=>sortBy(sort.key)}>{sort.descending?<ChevronDown size={15}/>:<ChevronUp size={15}/>}{sort.descending?'Giảm dần':'Tăng dần'}</button>
+        </div>
         {(error||err)&&<div className="error">{error||err} <button className="link" onClick={reload}>Thử lại</button></div>}
       </div>
       <div className="table-wrap catalog-scroll" role="region" aria-label="Danh sách bài tập" tabIndex={0}>
-        <table className="catalog-grid"><thead><tr>
-          {columns.map(([key,label])=><th key={key} scope="col" role="button" tabIndex={0}
+        <table className={blind?'catalog-grid hide-topic':'catalog-grid'}><thead><tr>
+          {columns.map(([key,label])=><th key={key} scope="col"
             aria-sort={sort.key===key?(sort.descending?'descending':'ascending'):undefined}
-            title={key==='ac'?'Số lượt nộp đạt AC':key==='rate'?'Tỷ lệ lượt nộp đạt AC':'Sắp xếp theo '+label}
-            onClick={()=>sortBy(key)}
-            onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();sortBy(key)}}}>
-            <span>{label}{sort.key===key&&(sort.descending?<ChevronDown size={13}/>:<ChevronUp size={13}/>)}</span>
+            title={key==='ac'?'Số lượt nộp đạt AC':key==='rate'?'Tỷ lệ lượt nộp đạt AC':'Sắp xếp theo '+label}>
+            <button onClick={()=>sortBy(key)}>{label}{sort.key===key&&(sort.descending?<ChevronDown size={13}/>:<ChevronUp size={13}/>)}</button>
           </th>)}</tr></thead><tbody>{rows.slice((currentPage-1)*15,currentPage*15).map(p=>{
-          const href='#/problem/'+p.code
+          const href='#/problem/'+encodeURIComponent(p.code)
           const saved=p.lists.includes(list||'Đã lưu')
           return <tr key={p.code}>
-            <td><a href={href}>{p.code}</a></td>
+            <td><a href={href} aria-label={'Mã bài '+p.code}>{p.code}</a></td>
             <td><div className="catalog-title">
               <a className="problem-name" href={href}>{p.title}</a>
               {p.status==='solved'?<span className="catalog-check" title="Bạn đã giải"><CheckCircle2 size={14}/><span className="visually-hidden">Đã giải</span></span>:
                 p.status==='tried'&&<span title="Bạn đã thử"><CircleDashed size={14}/><span className="visually-hidden">Đã thử</span></span>}
-              <button className={'catalog-save'+(saved?' saved':'')} aria-pressed={saved} aria-label={(saved?'Bỏ lưu ':'Lưu ')+p.title} onClick={()=>save(p)}>
-                <Bookmark size={14} fill={saved?'currentColor':'none'}/></button>
+              <Level level={p.difficulty}/>
+              <button className={'catalog-save'+(saved?' saved':'')} disabled={saving!==null} title={saved?'Bỏ lưu':'Lưu bài'} aria-pressed={saved} aria-label={(saved?'Bỏ lưu ':'Lưu ')+p.title} onClick={()=>save(p)}>
+                <Bookmark size={16} fill={saved?'currentColor':'none'}/></button>
             </div></td>
-            <td>{p.topic}</td><td>{p.points}</td>
-            <td>{p.total?(100*ratio(p)).toFixed(1)+'%':<span title="Chưa có bài nộp">—</span>}</td>
-            <td>{p.ac}</td>
+            <td>{blind?'—':p.topic}</td><td>{p.points}<span className="mobile-unit"> điểm</span></td>
+            <td><span className="mobile-unit">{p.total?'Đúng ':''}</span>{p.total?(100*ratio(p)).toFixed(1)+'%':<span title="Chưa có bài nộp"><span className="mobile-unit">Chưa có bài nộp</span><span className="desktop-unit">—</span></span>}</td>
+            <td>{p.ac}<span className="mobile-unit"> lượt đúng</span></td>
           </tr>
         })}</tbody></table>
       </div>
@@ -131,7 +237,14 @@ export default function Catalog({user,requireLogin}:PageProps) {
         <small>{currentPage} / {pages}</small>
         <button className="btn" disabled={currentPage===pages} onClick={()=>{turn(currentPage+1);window.scrollTo(0,0)}}>Trang sau</button>
       </div>}
-      {!rows.length&&<div className="empty">{data?'Chưa có bài tập phù hợp.':'Đang tải kho bài…'}</div>}
+      {!rows.length&&!error&&<div className="empty catalog-empty" role="status">
+        {!data?'Đang tải kho bài…':filtered?<><SearchX/><b>Không tìm thấy bài phù hợp</b>
+          <span>{invalidRange?'Kiểm tra lại khoảng điểm.':'Thử bỏ bớt điều kiện hoặc tìm bằng mã bài.'}</span>
+          <button className="btn" onClick={()=>{reset();search.current?.focus()}}>Tìm lại từ đầu</button></>:list?<><Bookmark/>
+          <b>Danh sách này chưa có bài</b><span>Chọn biểu tượng đánh dấu bên cạnh tên bài để lưu.</span>
+          <button className="btn" onClick={()=>setList('')}>Xem kho bài tập</button></>:<><BookOpen/>Kho bài đang được cập nhật.</>}
+      </div>}
     </section>
+    </div>
   </div>
 }

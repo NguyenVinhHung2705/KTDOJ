@@ -6,17 +6,18 @@ export type User = {
   name: string
   email: string
   bio: string
+  avatar_url: string | null
   staff: boolean
   admin: boolean
   permissions: string[]
 }
 export type PageProps = { user: User | null; parts: string[]; requireLogin: () => void; refresh: () => void }
 
-export async function api<T = any>(path: string, data?: unknown, signal?: AbortSignal): Promise<T> {
+export async function api<T = any>(path: string, data?: unknown, signal?: AbortSignal, method: 'POST' | 'PATCH' = 'POST'): Promise<T> {
   const [base, query] = path.split('?')
   const token = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1] || ''
   const response = await fetch('/api/' + base.replace(/^\/+|\/+$/g, '') + '/' + (query ? '?' + query : ''), {
-    method: data === undefined ? 'GET' : 'POST',
+    method: data === undefined ? 'GET' : method,
     headers: data === undefined ? {} : { ...(data instanceof FormData ? {} : { 'Content-Type': 'application/json' }), 'X-CSRFToken': token },
     body: data === undefined ? undefined : data instanceof FormData ? data : JSON.stringify(data),
     cache: 'no-store', signal,

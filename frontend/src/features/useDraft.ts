@@ -1,10 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 
-const starters = {
-  CPP17: '#include <iostream>\nusing namespace std;\n\nint main() {\n    \n    return 0;\n}\n',
-  PY3: '# Python 3\n',
-}
-export type Language = keyof typeof starters
+import { acceptedFiles, codes, compilers, editorLanguage, languages as definitions, perLanguage, type Compiler, type Language } from './languages'
+export type { Language } from './languages'
 export const bytes = (text:string)=>new Blob([text]).size
 
 function read(key:string){
@@ -17,21 +14,24 @@ function read(key:string){
 // Only the same user, problem, entry and language can restore it on re-login.
 type Draft = {base:string|null; text:string; filename:string; warning:string}
 const unsavedInTab = new Map<string,Draft>()
-function load(scope:string, lang:Language){
+function load(scope:string, lang:Language, starter:string){
   const key = scope+':'+lang
   const cached = unsavedInTab.get(key)
   if(cached)return cached
   const base = read(key)
-  return {base, text:base??starters[lang], filename:'', warning:''}
+  return {base, text:base??starter, filename:'', warning:''}
 }
 
-export function useDraft(scope:string, languages:Partial<Record<Language,string>>) {
-  const options = (Object.keys(starters) as Language[]).filter(id=>languages[id])
-  const [language,setLanguage] = useState<Language>(()=>{
-    const saved = read(scope) as Language
+export function useDraft(scope:string, languages:Partial<Record<Compiler,string>>, prefs:Record<Language,{spaces:number}>) {
+  // Capture the original starter for dirty checks. A preference change never edits an open draft.
+  const [starters]=useState(()=>perLanguage(lang=>definitions[lang].template.replaceAll('\t',' '.repeat(prefs[lang].spaces))))
+  const options = compilers.filter(id=>languages[id])
+  const [compiler,setCompiler] = useState<Compiler>(()=>{
+    const saved = read(scope) as Compiler
     return options.includes(saved)?saved:options[0]??'CPP17'
   })
-  const [drafts,setDrafts] = useState(()=>({CPP17:load(scope,'CPP17'),PY3:load(scope,'PY3')}))
+  const language=editorLanguage(compiler)
+  const [drafts,setDrafts] = useState(()=>perLanguage(lang=>load(scope,lang,starters[lang])))
   const current = drafts[language]
   const [error,message] = useState('')
   const [loading,setLoading] = useState(false)
@@ -40,7 +40,7 @@ export function useDraft(scope:string, languages:Partial<Record<Language,string>
     alive.current = true
     const changed = (e:StorageEvent)=>{
       if(e.storageArea!==localStorage)return
-      for(const lang of Object.keys(starters) as Language[]){
+      for(const lang of codes){
         if(e.key!==null && e.key!==scope+':'+lang)continue
         setDrafts(old=>{
           const d=old[lang]
@@ -60,12 +60,13 @@ export function useDraft(scope:string, languages:Partial<Record<Language,string>
     return ()=>window.removeEventListener('beforeunload',warn)
   },[unsaved])
 
-  function remember(lang:Language){
-    setLanguage(lang)
-    try {localStorage.setItem(scope,lang)} catch { /* The source remains in memory. */ }
+  function remember(code:Compiler){
+    setCompiler(code)
+    try {localStorage.setItem(scope,code)} catch { /* The source remains in memory. */ }
   }
-  const bases = useRef({CPP17:drafts.CPP17.base, PY3:drafts.PY3.base})
-  function update(text:string,lang=language,filename=current.filename,overwrite=false){
+  const bases = useRef(perLanguage(lang=>drafts[lang].base))
+  function update(text:string,code=compiler,filename=current.filename,overwrite=false){
+    const lang=editorLanguage(code)
     const key=scope+':'+lang
     let warning=''
     try {
@@ -74,7 +75,7 @@ export function useDraft(scope:string, languages:Partial<Record<Language,string>
       }else{
         localStorage.setItem(key,text)
         bases.current[lang]=text
-        localStorage.setItem(scope,lang)
+        localStorage.setItem(scope,code)
       }
     }catch{warning='Không lưu được mã trên trình duyệt. Hãy sao chép trước khi rời trang.'}
     const base=bases.current[lang]
@@ -83,33 +84,34 @@ export function useDraft(scope:string, languages:Partial<Record<Language,string>
     else unsavedInTab.delete(key)
     setDrafts(old=>({...old,[lang]:next}))
   }
-  function change(lang:Language){
-    if(loading || lang===language || !options.includes(lang))return
-    if(current.text!==starters[language] && !window.confirm('Chuyển ngôn ngữ và giữ bản nháp hiện tại?'))return
+  function change(code:Compiler){
+    if(loading || code===compiler || !options.includes(code))return
+    if(editorLanguage(code)!==language && current.text!==starters[language] && !window.confirm('Chuyển ngôn ngữ và giữ bản nháp hiện tại?'))return
     message('')
-    remember(lang)
+    remember(code)
   }
   async function upload(file:File){
     if(loading)return
-    const lang=file.name.endsWith('.py')?'PY3':'CPP17'
-    if(file.size>65536 || bytes(file.name)>160 || !/[.](cpp|py)$/.test(file.name))
-      return message('Chọn tệp .cpp hoặc .py tối đa 64 KiB, tên tối đa 160 byte.')
-    if(!options.includes(lang))return message('Ngôn ngữ của tệp đang tạm ngừng.')
+    const lang=codes.find(id=>file.name.toLowerCase().endsWith(definitions[id].extension))
+    if(file.size>65536 || bytes(file.name)>160 || !lang)
+      return message('Chọn tệp '+acceptedFiles.replaceAll(',',', ')+' tối đa 64 KiB, tên tối đa 160 byte.')
+    const code=lang===language&&options.includes(compiler)?compiler:options.find(id=>editorLanguage(id)===lang)
+    if(!code)return message('Ngôn ngữ của tệp đang tạm ngừng.')
     setLoading(true)
     try{
       const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()).replace(/\r\n?/g,'\n')
       if(!alive.current)return
       if(!text.trim() || text.includes('\0'))return message('Tệp rỗng hoặc có ký tự không hợp lệ.')
       if(drafts[lang].text!==starters[lang] && drafts[lang].text!==text &&
-        !window.confirm('Thay bản nháp '+languages[lang]+' bằng nội dung tệp?'))return
-      remember(lang); update(text,lang,file.name); message('')
+        !window.confirm('Thay bản nháp '+languages[code]+' bằng nội dung tệp?'))return
+      remember(code); update(text,code,file.name); message('')
     }catch{message('Không đọc được tệp. Hãy kiểm tra mã hóa UTF-8.')}
     finally{setLoading(false)}
   }
   function save(){
     if(read(scope+':'+language)!==current.base && !window.confirm('Ghi đè bản nháp đã lưu ở cửa sổ khác?'))return
-    update(current.text,language,current.filename,true)
+    update(current.text,compiler,current.filename,true)
   }
-  return {language,options,change,source:current.text,filename:current.filename,
+  return {language,compiler,options,change,source:current.text,filename:current.filename,
     warning:current.warning,update,upload,loading,save,error}
 }

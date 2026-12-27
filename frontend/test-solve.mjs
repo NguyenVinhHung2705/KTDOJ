@@ -8,11 +8,15 @@ const context = await browser.newContext({ viewport:{width:1366,height:800} })
 const user = {id:681, username:'layout-test', permissions:[]}
 const sample = {input:'2 3\n', output:'5\n'}
 const assignment = {
-  code:'layout',title:'Tổng hai số',languages:{CPP17:'C++17',PY3:'Python 3'},lists:[],
+  code:'layout',title:'Tổng hai số',languages:{CPP17:'C++17',CPP03:'C++03',CPP11:'C++11',CPP14:'C++14',CPP20:'C++20',CPP23:'C++23',PY3:'Python 3'},lists:[],
   statement:'Tính tổng.',input:'Hai số.',output:'Tổng.',hint:'Gợi ý A',solution:'Lời giải B',
   topic:'Nhập môn',points:10,difficulty:'Dễ',memory:256,seconds:1,samples:[sample],version:1
 }
 const requests=[], errors=[]
+const historyScopes=[]
+const exam={id:1,entry:123,title:'Luyện tập tuần 5',format:'ICPC',maximum:1,virtual:false}
+const virtual={...exam,id:2,entry:456,title:'Kỳ thi học sinh giỏi',virtual:true}
+let overlap=false, timeLeft=3600, virtualLeft=7200
 let fail=false, frozen=false, disabled=false, locked=false, delay=0, guest=false, resultError=false
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 await context.route('**/api/**',async route=>{
@@ -22,10 +26,16 @@ await context.route('**/api/**',async route=>{
   const reply=(json,status=200)=>route.fulfill({json,status})
   if(path==='/api/status/')return reply({online:true,queued:0,busy:0,languages:assignment.languages})
   if(path==='/api/session/presence/')return reply({ok:true})
+  if(path==='/api/problems/layout/presence/')return reply({count:guest?0:1})
   if(path==='/api/session/')return reply({user:guest?null:user})
-  if(path==='/api/problems/layout/')return reply({...assignment,locked,
-    exam:url.searchParams.has('entry')?{id:1,title:'Thi',deadline:'2030-10-01T00:00:00Z'}:null,
-    languages:disabled?{}:assignment.languages})
+  if(path==='/api/problems/')return reply({items:[{...assignment,ac:0,total:0,status:''}],labels:[]})
+  if(path==='/api/problems/layout/'){
+    const at=seconds=>new Date(Date.UTC(2024,0,1,1,0,seconds)).toISOString()
+    const available=[{...exam,deadline:at(timeLeft)},{...virtual,deadline:at(virtualLeft)}]
+    return reply({...assignment,locked,now:at(0),sessions:locked?available.slice(0,overlap?2:1):[],
+      exam:available.find(s=>s.entry===Number(url.searchParams.get('entry')))??null,
+      languages:disabled?{}:assignment.languages})
+  }
   if(path==='/api/submit/'){
     const body=req.postDataJSON()
     requests.push(body)
@@ -35,8 +45,15 @@ await context.route('**/api/**',async route=>{
   }
   if(path==='/api/submissions/101/'){
     if(resultError)return reply({detail:'Chưa tải được kết quả.'},503)
-    return reply(frozen?{id:101,frozen:true}:{id:101,state:'D',verdict:'RUN',output:'5\n',seconds:0.01,memory:1024})
+    const submission=requests.at(-1)
+    return reply(frozen?{id:101,frozen:true}:{
+      id:101,code:assignment.code,title:assignment.title,entry:submission.entry,language:submission.language,
+      user:user.username,created:new Date().toISOString(),mine:true,preview:submission.preview,cases:[],
+      state:'D',verdict:submission.preview?'RUN':'AC',output:'5\n',seconds:0.01,memory:1024,
+      points:10,maximum:10,exam:submission.preview?null:{contest:1,format:'ICPC',points:1,maximum:1},
+    })
   }
+  if(path==='/api/submissions/')historyScopes.push(url.searchParams.get('entry'))
   if(path==='/api/submissions/' || path.endsWith('/comments/'))return reply({items:[]})
   return reply({detail:'Unexpected route '+path},404)
 })
@@ -196,12 +213,17 @@ try{
   page.once('dialog',d=>d.accept())
   await page.getByLabel('Ngôn ngữ').selectOption('CPP17')
   assert.equal(await value(),source)
+  for(const code of ['CPP03','CPP11','CPP14','CPP23','CPP20']){
+    await page.getByLabel('Ngôn ngữ').selectOption(code)
+    assert.equal(await value(),source)
+  }
   fail=true
   delay=250
   await btn('Chạy thử').evaluate(el=>{el.click();el.click()})
   await page.getByText('Máy chấm chưa sẵn sàng.',{exact:false}).waitFor()
   assert.equal(requests.length,1)
   assert.equal(requests[0].source,source)
+  assert.equal(requests[0].language,'CPP20')
   assert.equal(requests[0].expected_user,user.id)
   fail=false
   resultError=true
@@ -281,22 +303,80 @@ try{
   console.log('PASS custom cases, cloning, deletion, validation, ordered batch, comparisons, stop and limit')
   locked=true
   await page.reload()
+  const resume=page.getByRole('link',{name:'Tiếp tục thi'})
+  await resume.waitFor()
+  assert.equal(await btn('Nộp bài').count(),0)
+  await resume.click()
   await mount()
   assert.equal(await tab('Gợi ý').count()+await tab('Lời giải').count()+await tab('Thảo luận').count(),0)
-  assert.ok(await btn('Chạy thử').isDisabled()&&await btn('Nộp bài').isDisabled())
-  await page.goto(base+'/123')
   await btn('Nộp bài thi').waitFor()
   assert.equal(await btn('Test 1').count(),0)
   assert.notEqual(await value(),source)
   await setCode('int main(){}')
+  const reopen=async()=>{
+    await page.locator('.app-header .brand').click()
+    await page.getByRole('link',{name:assignment.title,exact:true}).click()
+  }
+  await reopen()
+  await resume.click()
+  await mount()
+  assert.equal(await value(),'int main(){}')
+  await tab('Bài nộp').click()
+  await page.getByText('Bài nộp trong phiên thi này').waitFor()
+  await page.getByText('Chưa có bài nộp.',{exact:true}).waitFor()
+  assert.equal(historyScopes.at(-1),'123')
+  overlap=true
+  await reopen()
+  await page.setViewportSize({width:390,height:844})
+  const chooseVirtual=page.getByRole('link',{name:'Chọn '+virtual.title+' #2'})
+  await chooseVirtual.waitFor()
+  assert.equal(await btn('Nộp bài thi').count(),0)
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await chooseVirtual.click()
+  await page.locator('.sd-session-bar').getByText(/Thi ảo/).waitFor()
+  await checkSize(390,844)
+  await checkSize(1280,840)
+  await tab('Mã nguồn').click()
+  assert.notEqual(await value(),'int main(){}')
+  await setCode('int main(){return 7;}')
+  await page.reload()
+  await mount()
+  assert.equal(await value(),'int main(){return 7;}')
+  await click('Chạy thử')
+  await page.locator('.sd-outputs').waitFor()
+  assert.equal(Number(requests.at(-1).entry),456)
+  await page.getByRole('link',{name:'Đổi cuộc thi'}).click()
+  await page.getByRole('link',{name:'Chọn '+exam.title+' #1'}).click()
+  await mount()
+  await tab('Mã nguồn').click()
+  assert.equal(await value(),'int main(){}')
   await click('Nộp bài thi')
   await page.waitForURL('**/#/submission/101')
   assert.equal(Number(requests.at(-1).entry),123)
   assert.equal(requests.at(-1).preview,false)
   assert.equal(requests.at(-1).stdin,'')
-  locked=false
+  timeLeft=2
+  virtualLeft=1
+  await page.getByRole('link',{name:assignment.title,exact:true}).click()
+  await page.waitForURL('**/#/problem/layout/123')
+  await mount()
+  await page.getByRole('link',{name:'Đổi cuộc thi'}).waitFor()
+  await page.getByRole('link',{name:'Đổi cuộc thi'}).waitFor({state:'detached'})
+  assert.ok(await btn('Nộp bài thi').isEnabled())
+  await page.getByText(/Cuộc thi đã kết thúc/).waitFor()
+  assert.ok(await btn('Chạy thử').isDisabled()&&await btn('Nộp bài thi').isDisabled())
+  overlap=locked=false
+  await page.getByRole('link',{name:'Luyện tập',exact:true}).click()
+  await mount()
+  await tab('Mã nguồn').click()
+  assert.equal(await value(),source)
+  await tab('Bài nộp').click()
+  await page.getByText('Chưa có bài nộp.',{exact:true}).waitFor()
+  assert.equal(historyScopes.at(-1),'practice')
+  await tab('Mã nguồn').click()
+  console.log('PASS contest resume, choice, virtual time, draft isolation, scoped submissions and expiry')
   disabled=true
-  await page.goto(base)
+  await page.reload()
   await mount()
   assert.ok(await btn('Nộp bài').isDisabled())
   disabled=false

@@ -1,0 +1,70 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+
+const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true})
+try {
+  const page=await browser.newPage()
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.setDefaultTimeout(6000)
+  let user={id:1,username:'demo',permissions:[]}
+  const items=Array.from({length:18},(_,i)=>({
+    code:i===17?'aplusb':'p'+i,title:'Bài '+i,points:10,topic:'Mảng',difficulty:'Dễ',
+    status:i===0?'solved':i===1?'tried':'',hasSolution:i!==2,total:20,ac:18-i,lists:[],
+  }))
+  await page.route('**/api/session/',r=>r.fulfill({json:{user}}))
+  await page.route('**/api/problems/',r=>r.fulfill({json:{items,labels:[]}}))
+  await page.goto('http://127.0.0.1:8080/#/problems')
+  await page.getByText('1/18 đã giải').waitFor()
+  await page.getByRole('button',{name:'17 bài chưa giải'}).click()
+  const names=page.locator('.problem-name')
+  assert.equal(await names.first().innerText(),'Bài 1')
+  await page.getByRole('button',{name:'Bộ lọc nâng cao'}).click()
+  await page.getByLabel('Có lời giải').check()
+  await page.getByLabel('Ẩn cột chủ đề').check()
+  assert.equal(await page.locator('.pick-meta span').count(),2)
+  assert.equal(await page.locator('tbody td:nth-child(3):visible').count(),0)
+  await page.getByText('1/17 đã giải').waitFor()
+  await page.getByRole('button',{name:'Trang sau'}).click()
+  assert.deepEqual(await names.allTextContents(),['Bài 17'])
+  await names.first().click()
+  await page.waitForURL('**/#/problem/aplusb')
+  await page.goBack()
+  await names.first().waitFor()
+  assert.deepEqual(await names.allTextContents(),['Bài 17'])
+  assert.equal(await page.getByLabel('Trạng thái').inputValue(),'unsolved')
+  await page.getByLabel('Tìm bài tập').fill('Bài 1')
+  await page.getByLabel('Trạng thái').selectOption('tried')
+  assert.deepEqual(await names.allTextContents(),['Bài 1'])
+  await page.getByLabel('Trạng thái').selectOption('unsolved')
+  await page.getByLabel('Tìm bài tập').fill('aplusb')
+  await page.getByLabel('Chọn bài ngẫu nhiên').click()
+  await page.waitForURL('**/#/problem/aplusb')
+  await page.goBack()
+  await names.first().waitFor()
+  await page.getByRole('button',{name:'Đã lưu',exact:true}).click()
+  const list=page.getByLabel('Tên danh sách')
+  await list.fill('A')
+  await list.press('End')
+  await page.keyboard.press('/')
+  assert.equal(await list.inputValue(),'A/')
+  await page.getByRole('button',{name:'Xóa bộ lọc'}).click()
+  assert.ok(await list.isVisible())
+  await page.getByRole('button',{name:'Tất cả bài tập'}).click()
+  await page.setViewportSize({width:390,height:830})
+  await page.getByLabel('Sắp xếp theo',{exact:true}).selectOption('title')
+  assert.equal(await names.first().innerText(),'Bài 0')
+  await page.getByRole('button',{name:'Tăng dần'}).click()
+  assert.equal(await names.first().innerText(),'Bài 17')
+  for(const width of [1366,768,390,320]){
+    await page.setViewportSize({width,height:870})
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Overflow at '+width)
+  }
+  user=null
+  await page.reload()
+  await names.first().waitFor()
+  assert.equal(await page.getByLabel('Tìm bài tập').inputValue(),'')
+  assert.equal(await page.getByLabel('Trạng thái').count(),0)
+  assert.deepEqual(errors,[])
+  console.log('Catalog progress, filters, browser history, random selection, responsive view and guest isolation passed')
+} finally {await browser.close()}

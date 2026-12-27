@@ -1,0 +1,35 @@
+.sd-snippets {width:min(740px,95vw); max-height:94dvh; padding:20px; border-radius:9px}
+.sd-snippets > .row {flex-wrap:nowrap; gap:4px}
+.sd-snippets h2 {display:flex; gap:8px; align-items:center}
+.sd-snippets h2 svg {color:var(--brand)}
+.sd-snippets h2 small {font-size:12px; color:var(--deep); background:var(--brand-soft); border-radius:5px; padding:4px 8px}
+.sd-snippets p {font-size:13px; margin:6px 0 16px; color:var(--muted)}
+.sn-layout {display:grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr); gap:18px}
+.sn-layout nav {display:flex; flex-direction:column; max-height:min(400px,60dvh); overflow:auto; scrollbar-width:thin;
+  padding:5px; border:1px solid var(--sd-line); border-radius:6px; gap:3px; background:var(--sd-wash)}
+.sn-layout nav button {display:flex; align-items:center; gap:8px; text-align:left; padding:8px; border-radius:4px; font-size:13px}
+.sn-layout nav [aria-pressed=true] {color:var(--deep); background:var(--brand-soft); font-weight:600}
+.sn-layout nav code {white-space:pre; overflow:hidden; text-overflow:ellipsis}
+.sn-layout form {display:grid; grid-template-columns:minmax(0,1fr); gap:11px}
+.sn-layout label {display:grid; grid-template-columns:minmax(0,1fr); gap:5px; font-size:13px; font-weight:500}
+.sn-layout form input,.sn-layout form textarea {font:14px/1.55 Consolas,monospace; width:100%}
+.sn-layout form textarea {height:clamp(130px,30dvh,300px); resize:vertical; overflow:auto}
+.sn-layout .primary {margin-left:auto}
+.sd-editor-tools .sn-button {margin-right:7px}
+.sd-complete .sn-preview {font:12px/1.5 Consolas,monospace; background:none; color:inherit; max-height:min(140px,18dvh);
+  margin:0; padding:0; white-space:pre-wrap; overflow-wrap:anywhere}
+@container (max-width:475px) {
+  .sd-editor-tools .sn-button {font-size:0; gap:0; justify-content:center; width:26px; height:28px; margin-right:0}
+}
+@container (max-width:355px) {
+  .sd-editor-tools .row .link {font-size:0; gap:0; width:25px; justify-content:center}
+}
+@media (max-width:600px) {
+  .sd-snippets {padding:14px}
+  .sd-snippets h2 {font-size:15px; gap:5px}
+  .sd-snippets h2 small {white-space:nowrap; font-size:11px; padding:3px 5px}
+  .sn-layout {grid-template-columns:minmax(0,1fr); gap:10px}
+  .sn-layout nav {flex-direction:row; max-height:none; padding:3px}
+  .sn-layout nav button {flex:none; max-width:160px; white-space:nowrap}
+  .sn-layout form textarea {height:clamp(120px,25dvh,230px)}
+}

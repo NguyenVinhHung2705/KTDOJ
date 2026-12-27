@@ -1,9 +1,9 @@
 import {useEffect, useRef, useState} from 'react'
-import {Check, CircleAlert, Square, Terminal} from 'lucide-react'
+import {Check, CircleAlert, Play, Square, Terminal} from 'lucide-react'
 import {api} from '../api/client'
-import {Verdict} from './Result'
+import {advice, names, Verdict} from './Result'
 import {TestStrip, type TestCase} from './TestCases'
-import type {Language} from './useDraft'
+import type {Compiler as Language} from './languages'
 
 type Code = {language:Language; source:string; filename:string; problem:string; entry:string|null; expected_user:number}
 type Output = {state?:string; frozen?:boolean; verdict?:string; seconds?:number; memory?:number; output?:string}
@@ -91,11 +91,15 @@ export function usePreviews(){
   return {batch,running,index,select,step,play,halt,stopping,retry}
 }
 
-export function PreviewResults({preview,cases,current,language,source,choose}:{
+export function PreviewResults({preview,cases,current,language,source,choose,edit,run,disabled,submitLabel}:{
   preview:ReturnType<typeof usePreviews>;cases:TestCase[];current:TestCase;language:Language;source:string;choose:(index:number)=>void
+  edit:()=>void;run:()=>void;disabled:boolean;submitLabel:string
 }){
   const {batch,running,index,select,step,halt,stopping,retry}=preview
-  if(!batch)return <div className="sd-empty"><Terminal size={24}/>Chạy thử để xem đầu ra tại đây.</div>
+  if(!batch)return <div className="sd-empty"><Terminal size={24}/>
+    <b>Chưa có kết quả chạy thử</b><small>Kiểm tra đầu ra với dữ liệu đang chọn. Lần chạy này không tính điểm.</small>
+    <button className="btn" disabled={disabled} onClick={run}><Play size={15}/>Chạy {current.name}</button>
+  </div>
   const {attempts,code}=batch
   const item=attempts[index]
   const {id,test,data,error}=item
@@ -103,6 +107,10 @@ export function PreviewResults({preview,cases,current,language,source,choose}:{
   const multi=attempts.length>1
   const stale=code.language!==language || code.source!==source || now?.input!==test.input ||
     now?.expected!==test.expected || (!multi && current.id!==test.id)
+  const allMatched=attempts.every(a=>{
+    const original=cases.find(c=>c.id===a.test.id)
+    return original&&original.input===a.test.input&&original.expected===a.test.expected&&matches(a)===true
+  })
   const match=matches(item)
   const pending=running&&index===step
   const verdict=(a:Attempt,i:number)=>a.error?'Lỗi':a.data?.frozen?'Đóng băng':
@@ -133,7 +141,7 @@ export function PreviewResults({preview,cases,current,language,source,choose}:{
         <small>{pending?'Đang chờ máy chấm…':running?'Chờ đến lượt':'Chưa chạy'}</small>}
     </div>
     {error&&<div className="error">{error} {id&&!running&&<button className="link" onClick={retry}>Thử tải lại</button>}</div>}
-    {stale&&<p className="sd-stale">Mã hoặc dữ liệu thử đã thay đổi. Chạy lại để cập nhật kết quả.</p>}
+    {stale&&<p className="sd-stale">Mã hoặc dữ liệu thử đã thay đổi. <button className="link" disabled={running||disabled} onClick={run}>Chạy lại mẫu đang chọn</button></p>}
     {data&&!data.frozen&&!waiting(data)&&<>
       <div className="row"><small>{code.language}</small>
         {data.seconds!=null&&<small>{data.seconds.toFixed(3)} s</small>}
@@ -146,6 +154,13 @@ export function PreviewResults({preview,cases,current,language,source,choose}:{
         {test.expected!==undefined&&<div><small>{test.sample?'Đáp án mẫu':'Đầu ra mong đợi'}</small><pre>{test.expected||'(Trống)'}</pre></div>}
       </div>
       <details><summary>Đầu vào đã chạy</summary><pre>{test.input||'(Trống)'}</pre></details>
+      {!stale&&!running&&(match===false||advice[data.verdict||''])&&<div className="preview-help">
+        <span>{match===false?'So sánh hai đầu ra và kiểm tra lại dữ liệu đầu vào.':<><b>{names[data.verdict!]}</b> · {advice[data.verdict!]}</>}</span>
+        <button className="link" onClick={edit}>Sửa mã</button>
+      </div>}
+      {!stale&&!running&&!disabled&&allMatched&&<div className="preview-help passed">
+        <span>{attempts.length===1?'Kết quả chạy thử đã khớp.':'Kết quả khớp cả '+attempts.length+' bộ dữ liệu.'} Chọn <b>{submitLabel}</b> để chấm điểm với bộ test chính thức.</span>
+      </div>}
     </>}
   </div>
 }
