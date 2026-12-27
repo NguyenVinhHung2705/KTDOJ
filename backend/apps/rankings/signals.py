@@ -12,7 +12,7 @@ from .services import rebuild_ratings
 
 @receiver(post_save, sender=Contest)
 def contest_changed(sender, instance, raw, created, update_fields, **kwargs):
-    if raw or (created and not instance.finalized):
+    if raw or instance.owner_id or (created and not instance.finalized):
         return
     relevant = {"published", "finalized", "finalized_at", "rated", "end", "team_mode", "cancellation_reason"}
     if update_fields is None or relevant.intersection(update_fields):

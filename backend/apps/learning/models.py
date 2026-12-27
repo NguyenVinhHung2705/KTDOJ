@@ -6,6 +6,15 @@ from django.utils import timezone
 from .catalog import ALGORITHM, catalog, validate_units
 
 
+class KnowledgePost(models.Model):
+    author = models.ForeignKey(User, on_delete=models.PROTECT)
+    title = models.CharField(max_length=200)
+    content = models.TextField(blank=True)
+    filename = models.CharField(max_length=200, blank=True)
+    attachment = models.BinaryField(default=bytes, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+
 class Curriculum(models.Model):
     """A published edition freezes the assessment, lessons and criteria together."""
 

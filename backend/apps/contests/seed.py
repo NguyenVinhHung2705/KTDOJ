@@ -26,7 +26,7 @@ def seed_contests():
          problems[-4:], "Đội trưởng đăng ký đội 2–3 người. Đội hình chốt lúc bắt đầu, mỗi thành viên được nộp cho đội."),
     ]
     for title, kind, start, end, selected, rules in examples:
-        if Contest.objects.filter(title=title).exists():
+        if Contest.objects.filter(title=title, owner__isnull=True).exists():
             continue
         validate_problems(selected)
         contest = Contest(

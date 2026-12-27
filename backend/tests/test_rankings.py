@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from apps.contests.models import Contest, Entry
 from apps.contests.services import finalize_contest, register_entry, scoreboard
+from apps.discussions.models import Comment
 from apps.problems.models import Problem, Topic
 from apps.rankings.models import RatingBatch, RatingPolicy
 from apps.rankings.rating import MODEL, rating_name, recalculate_ratings
@@ -102,6 +103,46 @@ class RankingTests(TestCase):
         rows = self.client.get("/api/rankings/").json()["items"]
         return next(r for r in rows if r["username"] == self.a.username)
 
+    def test_users_is_public_and_keeps_global_rank_when_searching(self):
+        from apps.accounts.models import Avatar
+        self.a.first_name = "Đặng Hòa"
+        self.a.email = "hidden@example.org"
+        self.a.save()
+        Avatar.objects.create(user=self.a, image=b"avatar")
+        User.objects.create_user("inactive", is_active=False)
+        self.submit()
+        self.submit()
+        self.submit("PAC", problem=self.q, points=30)
+        self.submit(problem=self.q, preview=True)
+        self.submit(problem=self.q, entry=self.entry(self.contest(), self.a))
+        with patch("apps.rankings.urls.history", return_value={
+            str(self.b.pk): [{"rating": 1500}], str(self.c.pk): [{"rating": 1500}],
+        }):
+            # Three reads, plus the endpoint's savepoint and release.
+            with self.assertNumQueries(5):
+                data = self.client.get("/api/users/").json()
+            self.assertEqual([(r["username"], r["rank"]) for r in data["items"]],
+                             [("binh", 1), ("chi", 1), ("an", 3)])
+            self.assertEqual(data["items"][0]["level"], "Specialist")
+            row, = self.client.get("/api/users/", {"q": "DANG hoa"}).json()["items"]
+            self.assertEqual((row["rank"], row["solved"], row["rating"]), (3, 1, None))
+            self.assertEqual(row["pp"], self.profile()["pp"])
+            self.assertTrue(row["avatar_url"].startswith("/api/avatars/"))
+            self.assertEqual(set(row), {"rank","username","name","pp","solved","rating","level","avatar_url"})
+            for metric in ("pp", "solved"):
+                result = self.client.get("/api/users/", {"q":"AN", "sort":metric}).json()
+                self.assertEqual(result["items"][0]["rank"], 1)
+            self.assertEqual(self.client.get("/api/users/", {"q":"hidden@example.org"}).json()["total"], 0)
+
+    def test_users_pagination_is_stable_for_ties(self):
+        User.objects.bulk_create([User(username=f"player{i:03}") for i in range(53)])
+        first = self.client.get("/api/users/", {"page":"bad", "sort":"bad"}).json()
+        last = self.client.get("/api/users/", {"page":999}).json()
+        self.assertEqual((first["sort"], first["page"], first["pages"], first["total"]), ("rating", 1, 2, 56))
+        self.assertEqual((len(first["items"]), last["page"], len(last["items"])), (50, 2, 6))
+        self.assertEqual(last["items"][0]["rank"], 1)
+        self.assertEqual(len({r["username"] for r in first["items"] + last["items"]}), 56)
+
     def test_only_confirmed_individual_results_and_no_virtual_effect(self):
         round_ = self.contest()
         self.submit(entry=self.entry(round_, self.a))
@@ -111,6 +152,9 @@ class RankingTests(TestCase):
         self.assertTrue(finalize_contest(round_.pk, self.operator))
         self.assertFalse(finalize_contest(round_.pk, self.operator))
         self.assertEqual(self.profile()["rating"], 1564)
+        self.assertEqual(self.profile()["rating_rank"], 1)
+        self.assertEqual(self.profile(self.b)["rating_rank"], 2)
+        self.assertEqual(self.profile()["distribution"], {"1564": 1, "1237": 1})
         self.assertEqual(self.profile(self.b)["rating"], 1237)
         self.assertIsNone(self.profile(self.c)["level"])
         self.assertEqual(self.ranking()["rating"], self.profile()["rating"])
@@ -233,6 +277,38 @@ class RankingTests(TestCase):
         self.assertEqual(profile["pp"], 100.05)
         self.assertEqual(profile["days"], {"2026-02-08": 1})
         self.assertNotIn("private source", str(profile))
+
+    def test_profile_activity_counts_only_public_practice(self):
+        yesterday = self.now - timedelta(days=1)
+        self.submit(at=yesterday)
+        shared = self.submit(at=yesterday)
+        shared.language, shared.shared = "CPP17", True
+        shared.save()
+        newest = self.submit()
+        self.submit("WA")
+        ce = self.submit("CE", problem=self.q)
+        self.submit(problem=self.q, preview=True)
+        self.submit(problem=self.q, entry=self.entry(self.contest(), self.a))
+        Comment.objects.create(problem=self.p, author=self.a, text="no comment text")
+        Comment.objects.create(problem=self.q, author=self.a, text="hidden", hidden=True)
+        data = self.profile()
+        self.assertEqual(data["activity"], {"2026-02-07": 2, "2026-02-08": 3})
+        self.assertEqual(data["languages"], {"CPP17": 1, "PY3": 1})
+        self.assertEqual((data["attempting"], data["solved_rank"]), (1, 1))
+        self.assertEqual(data["distribution"], {"0": 2, "1": 1})
+        self.assertEqual(self.profile(self.b)["solved_rank"], 2)
+        self.assertIsNone(self.profile(self.operator)["solved_rank"])
+        for key, expected in (("recent_ac", newest), ("recent_shared", shared), ("recent_attempts", ce)):
+            self.assertEqual([s["id"] for s in data[key]], [expected.pk])
+        self.assertEqual((data["comment_count"], len(data["comments"])), (1, 1))
+        self.assertNotIn("no comment text", str(data))
+        self.assertNotIn("private source", str(data))
+        self.p.status = "archived"
+        self.p.save()
+        data = self.profile()
+        self.assertEqual(data["languages"], {})
+        self.assertEqual(data["activity"], {"2026-02-08": 1})
+        self.assertEqual(data["recent_ac"] + data["recent_shared"] + data["comments"], [])
 
     def test_practice_api_rejudge_uses_current_and_falls_back_to_next_best(self):
         original = self.submit()

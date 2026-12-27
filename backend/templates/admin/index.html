@@ -1,0 +1,32 @@
+{% extends "admin/base_site.html" %}
+{% load kt_admin log %}
+{% block nav-sidebar %}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block bodyclass %}kt-dashboard{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content %}
+<div class="kt-intro">
+  <h1>{% if app_label %}{{ app_list.0.name }}{% else %}Danh mục quản trị{% endif %}</h1>
+  <input type="search" id="kt-filter" placeholder="Tìm chức năng…" aria-label="Tìm chức năng" autocomplete="off">
+</div>
+<div class="kt-workspace">
+  <div class="kt-groups" id="kt-groups">
+    {% include "admin/app_list.html" with show_changelinks=True %}
+    <p id="kt-no-match" role="status" hidden>Không tìm thấy chức năng phù hợp.</p>
+  </div>
+  {% if not app_label %}
+  <aside class="kt-recent">
+    <h2>Thao tác của tôi</h2>
+    {% get_admin_log 8 as entries for_user user %}
+    {% for entry in entries %}
+      <div>
+        <small>{{ entry.action_time|date:"H:i · d/m/Y" }}</small>
+        <span>{% if entry.is_deletion %}Đã xóa{% elif entry.is_addition %}Đã thêm{% else %}Đã sửa{% endif %}</span>
+        {% if entry.get_admin_url and not entry.is_deletion %}<a href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>
+        {% else %}{{ entry.object_repr }}{% endif %}
+      </div>
+    {% empty %}<p>Bạn chưa có thao tác nào.</p>{% endfor %}
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,5 +1,6 @@
 """Session-scoped browser endpoints for KTDOJ."""
 import logging
+from uuid import uuid4
 
 from django.conf import settings
 from django.contrib import auth
@@ -15,7 +16,8 @@ from django.views.decorators.debug import sensitive_variables
 
 from common.api import endpoint, fail
 
-from .models import Profile
+from .avatars import encode_avatar
+from .models import Avatar, Profile
 from .verification import limit_registration, start_verification
 from .policy import (
     clean_text,
@@ -38,12 +40,14 @@ RECOVERY_NOTICE = (
 
 def get_user(user: User) -> dict:
     """Private representation. Only return this to the account's owner."""
+    bio, version = User.objects.values_list("profile__bio", "avatar__version").get(pk=user.pk)
     return {
         "id": user.pk,
         "username": user.username,
         "name": user.get_full_name(),
         "email": user.email,
-        "bio": getattr(getattr(user, "profile", None), "bio", ""),
+        "bio": bio or "",
+        "avatar_url": Avatar.url_for(version),
         "staff": user.is_staff,
         "admin": user.is_superuser,
         "permissions": sorted(user.get_all_permissions()),
@@ -111,7 +115,7 @@ def register(request):
 def login(request):
     _guest_only(request)
     fields(request.data, "username", "password")
-    throttle("login-ip", request.META.get("REMOTE_ADDR"), 60)
+    throttle("login-ip", request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR"), 60)
     username = User.normalize_username(clean_text(request.data, "username", 150))
     key = throttle("login", username.casefold(), 5)
     # Preserve the saved spelling. The default Django backend checks the
@@ -158,6 +162,26 @@ def profile(request):
         bio = clean_text(data, "bio", 350, required=False)
         Profile.objects.update_or_create(user=user, defaults={"bio": bio})
     return {"user": get_user(user)}
+
+
+@endpoint(["POST"])
+def change_avatar(request):
+    data = request.data
+    fields(data, "user", "image", "remove")
+    if str(data.get("user")) != str(request.user.pk):
+        fail("Tài khoản đã thay đổi. Hãy tải lại trang.", 409)
+    throttle("avatar", request.user.pk, 20)
+    if data.get("remove") is True and "image" not in data:
+        Avatar.objects.filter(user=_locked_owner(request)).delete()
+        return {"avatar_url": None}
+    if "remove" in data or len(request.FILES.getlist("image")) != 1:
+        fail("Vui lòng chọn một ảnh đại diện.")
+    image = encode_avatar(request.FILES["image"])
+    user = _locked_owner(request)
+    avatar, _ = Avatar.objects.defer("image").update_or_create(
+        user=user, defaults={"version": uuid4(), "image": image},
+    )
+    return {"avatar_url": Avatar.url_for(avatar.version)}
 
 
 @endpoint(["POST"])
@@ -210,7 +234,7 @@ def _send_recovery(user):
 def forgot_password(request):
     _check_recovery()
     fields(request.data, "email")
-    throttle("forgot-ip", request.META.get("REMOTE_ADDR"), 30)
+    throttle("forgot-ip", request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR"), 30)
     email = contact_email(request.data)
     throttle("forgot", email, 3, seconds=900)
     # Use Django's eligibility and Unicode checks. Never choose between
@@ -226,7 +250,7 @@ def forgot_password(request):
 def reset_password(request):
     _check_recovery()
     fields(request.data, "uid", "token", "password", "confirm")
-    throttle("reset-ip", request.META.get("REMOTE_ADDR"), 30)
+    throttle("reset-ip", request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR"), 30)
     uid = clean_text(request.data, "uid", 32)
     token = clean_text(request.data, "token", 128)
     try:

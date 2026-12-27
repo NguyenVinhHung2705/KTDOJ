@@ -1,5 +1,6 @@
 """Exercise the browser contracts which cross multiple Django apps."""
 import re
+from datetime import timedelta
 from io import BytesIO
 from uuid import uuid4
 from zipfile import ZipFile
@@ -11,8 +12,9 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
-from apps.problems.models import Bookmark, Collection, Problem, ProblemRevision, Topic
-from apps.submissions.models import Station, Submission
+from apps.contests.models import Contest, Entry
+from apps.problems.models import Bookmark, Collection, Problem, ProblemPresence, ProblemRevision, Topic
+from apps.submissions.models import Run, Station, Submission
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
@@ -34,6 +36,55 @@ class BrowserApiTests(TestCase):
 
     def post(self, route, **payload):
         return self.client.post(f"/api/{route}/", payload, content_type="application/json")
+
+    def test_live_problem_count_deduplicates_tabs_and_expires(self):
+        route = "problems/sum/presence"
+        path = "/api/"+route+"/"
+        guest = Client()
+        self.assertEqual(guest.get(path).json(), {"count": 0})
+        self.assertEqual(guest.post(path, {"user": self.peer.pk}, content_type="application/json").status_code, 403)
+        self.assertEqual(self.post(route, user=self.peer.pk).status_code, 409)
+        for _ in range(3):
+            self.assertEqual(self.post(route, user=self.user.pk).json(), {"count": 1})
+        self.client.force_login(self.peer)
+        self.assertEqual(self.post(route, user=self.peer.pk).json(), {"count": 2})
+        self.assertEqual(guest.get(path).json(), {"count": 2})
+        ProblemPresence.objects.filter(user=self.user).update(expires=timezone.now())
+        self.assertEqual(guest.get(path).json(), {"count": 1})
+        self.assertEqual(self.post(route, user=self.peer.pk).json(), {"count": 1})
+        self.assertEqual(ProblemPresence.objects.count(), 1)
+        Problem.objects.filter(pk=self.task.pk).update(status="draft")
+        self.assertEqual(guest.get(path).status_code, 404)
+        self.assertEqual(self.post(route, user=self.peer.pk).status_code, 404)
+
+    def test_live_count_is_scoped_to_authorized_contest_and_virtual_sessions(self):
+        now = timezone.now()
+        contest = Contest.objects.create(title="Room", rules="Test", format="IOI", published=True,
+                                         start=now-timedelta(minutes=1), end=now+timedelta(minutes=1))
+        contest.problems.add(self.task)
+        path = "/api/problems/sum/presence/"
+
+        def enter(user, virtual=False):
+            e = Entry.objects.create(contest=contest, accepted=True, user=user, name=user.username,
+                                     started=now if virtual else None, virtual=virtual)
+            e.participants.add(user)
+            self.client.force_login(user)
+            return path+"?entry="+str(e.pk)
+
+        def beat(url, user):
+            return self.client.post(url, {"user": user.pk}, content_type="application/json")
+
+        first = enter(self.user)
+        self.assertEqual(beat(first, self.user).json(), {"count": 1})
+        self.assertEqual(beat(path, self.user).status_code, 409)
+        self.assertEqual(Client().get(path).json(), {"count": 0})
+        self.assertEqual(Client().get(first).status_code, 403)
+        other = enter(self.peer)
+        self.assertEqual(beat(first, self.peer).status_code, 404)
+        self.assertEqual(beat(other, self.peer).json(), {"count": 2})
+        self.assertEqual(beat(enter(self.peer, virtual=True), self.peer).json(), {"count": 1})
+        Contest.objects.filter(pk=contest.pk).update(end=now)
+        self.assertEqual(beat(other, self.peer).status_code, 409)
 
     def test_csrf_rotation_logout_and_privacy(self):
         c = Client(enforce_csrf_checks=True)
@@ -119,6 +170,44 @@ class BrowserApiTests(TestCase):
         self.assertEqual(self.post("submit", **self.payload).status_code, 409)
         self.assertFalse(Submission.objects.exists())
 
+    def test_new_languages_require_healthy_worker_and_matching_file(self):
+        from apps.submissions.management.commands.bridge import claim
+        extensions = {"C11": ".c", "JAVA": ".java", "RUST": ".rs", "PAS": ".pas"}
+        self.assertEqual(set(self.client.get("/api/judge/").json()["languages"]), {"CPP17", "PY3"})
+        claim(["CPP17", "PY3", *extensions, "UNSUPPORTED"])
+        self.assertEqual(set(self.client.get("/api/problems/sum/").json()["languages"]),
+                         {"CPP17", "PY3", *extensions})
+        for language, extension in extensions.items():
+            payload = dict(self.payload, language=language, filename="a.cpp", token=str(uuid4()))
+            self.assertEqual(self.post("submit", **payload).status_code, 400)
+            for preview in (True, False):
+                payload.update(filename="Main" + extension, token=str(uuid4()), preview=preview)
+                result = self.post("submit", **payload)
+                self.assertEqual(result.status_code, 200, result.content)
+                sub = Submission.objects.get(pk=result.json()["id"])
+                self.assertEqual((sub.language, sub.preview), (language, preview))
+                self.assertEqual((sub.manifest["seconds"], sub.manifest["memory"]),
+                                 (self.task.seconds, self.task.memory))
+            feed = self.client.get("/api/submissions/", {"mine": "1", "language": language}).json()
+            self.assertEqual([s["language"] for s in feed["items"]], [language])
+        Station.objects.update(java=False, runtimes=["JAVA", "C11"])
+        self.assertEqual(list(self.client.get("/api/judge/").json()["languages"]), ["C11"])
+        for language in ("JAVA", "RUST"):
+            self.assertEqual(self.post("submit", **dict(self.payload, language=language)).status_code, 409)
+
+    def test_cpp_switch_covers_all_standards(self):
+        from apps.submissions.management.commands.bridge import claim
+        variants = ["CPP03", "CPP11", "CPP14", "CPP17", "CPP20", "CPP23"]
+        claim(variants)
+        self.assertEqual(set(self.client.get("/api/judge/").json()["languages"]), set(variants))
+        for code in variants:
+            result = self.post("submit", **dict(self.payload, language=code, filename="a.cpp", token=str(uuid4())))
+            self.assertEqual(result.status_code, 200, result.content)
+            self.assertEqual(Submission.objects.get(pk=result.json()["id"]).language, code)
+        Station.objects.update(cpp17=False)
+        for code in variants:
+            self.assertEqual(self.post("submit", **dict(self.payload, language=code)).status_code, 409)
+
     def test_best_returns_one_row_per_person_and_problem(self):
         for seconds in (2, 1):
             self.payload["token"] = str(uuid4())
@@ -131,6 +220,51 @@ class BrowserApiTests(TestCase):
             sub.save()
         rows = self.client.get("/api/submissions/?problem=sum&best=1").json()["items"]
         self.assertEqual([row["id"] for row in rows], [pk])
+
+    def test_submission_feed_pages_filters_and_private_data(self):
+        records = Submission.objects.bulk_create([
+            Submission(user=self.user, problem=self.task, created=timezone.now()-timedelta(minutes=104-i), token=uuid4(),
+                       source="secret source", language="CPP17", manifest={"maximum": 100, "tests": []})
+            for i in range(103)
+        ])
+        graded = Run.objects.bulk_create([
+            Run(submission=s, state="D", verdict="AC", points=100, seconds=0.1) for s in records[:100]
+        ])
+        for sub, run in zip(records, graded):
+            sub.current = run
+        Submission.objects.bulk_update(records[:100], ["current"])
+        Run.objects.bulk_create([Run(submission=s) for s in records[100:]])
+        self.assertEqual(self.post("submit", **self.payload, preview=True).status_code, 200)
+        self.client.force_login(self.peer)
+        pk = self.post("submit", **self.payload).json()["id"]
+        run = Run.objects.get(submission_id=pk)
+        run.state, run.verdict, run.points, run.seconds, run.memory = "D", "PAC", 50, 0.1, 4096
+        run.save()
+        Submission.objects.filter(pk=pk).update(current=run)
+        self.client.logout()
+        path = "/api/submissions/"
+        feed = self.client.get(path).json()
+        self.assertEqual(feed["stats"], {"total": 104, "accepted": 100, "partial": 1, "pending": 3})
+        self.assertEqual(feed["pages"], 3)
+        self.assertEqual(self.client.get(path, {"q": "tổng"}).json()["stats"]["total"], 104)
+        self.assertEqual(len(feed["items"]), feed["page_size"])
+        self.assertEqual(feed["items"][0]["memory"], 4096)
+        self.assertNotIn("source", feed["items"][0])
+        self.assertNotIn("secret source", str(feed))
+        self.assertNotIn("manifest", str(feed))
+        self.assertEqual([s["id"] for s in self.client.get(path, {"page": 3}).json()["items"]],
+                         [s.pk for s in records[:4][::-1]])
+        self.assertEqual(self.client.get(path, {"page": "bad"}).status_code, 400)
+        selected = self.client.get(path, {"verdict": "PAC", "username": "PEER", "language": "PY3"}).json()
+        self.assertEqual([s["id"] for s in selected["items"]], [pk])
+        self.assertEqual(self.client.get(path, {"language": "CPP17", "verdict": "QU"}).json()["stats"]["total"], 3)
+        self.assertEqual(self.client.get(path, {"language": "PY3", "verdict": "QU"}).json()["items"], [])
+        self.assertEqual(self.client.get(path, {"mine": 1}).status_code, 403)
+        Run.objects.create(submission_id=pk, state="G", completed_cases=1, total_cases=2)
+        rejudge = self.client.get(path, {"verdict": "G"}).json()["items"]
+        self.assertEqual(len(rejudge), 1)
+        self.assertTrue(rejudge[0]["rejudging"])
+        self.assertEqual((rejudge[0]["points"], rejudge[0]["progress"]["completed"]), (50, 1))
 
     def test_polygon_preview_and_grouped_draft(self):
         self.user.is_staff = self.user.is_superuser = True

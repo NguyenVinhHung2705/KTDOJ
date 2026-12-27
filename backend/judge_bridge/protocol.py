@@ -37,15 +37,15 @@ def _read_exact(conn: socket.socket, size: int, deadline: float) -> bytes:
     return bytes(data)
 
 
-def receive_packet(conn: socket.socket, deadline: float) -> dict:
+def receive_packet(conn: socket.socket, deadline: float, *, limit=MAX_BYTES) -> dict:
     (size,) = HEADER.unpack(_read_exact(conn, HEADER.size, deadline))
-    if not 0 < size <= MAX_BYTES:
+    if not 0 < size <= limit:
         raise ProtocolError("Invalid packet length")
     payload = _read_exact(conn, size, deadline)
     decoder = zlib.decompressobj()
     try:
-        raw = decoder.decompress(payload, MAX_BYTES + 1)
-        if len(raw) > MAX_BYTES or not decoder.eof or decoder.unused_data:
+        raw = decoder.decompress(payload, limit + 1)
+        if len(raw) > limit or not decoder.eof or decoder.unused_data:
             raise ProtocolError("Invalid compressed frame")
         packet = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError, zlib.error, RecursionError) as exc:

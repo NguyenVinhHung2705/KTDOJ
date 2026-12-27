@@ -1,6 +1,7 @@
 """Test metadata shared by Django and the standalone judge (standard library only)."""
 import hashlib
 import json
+import math
 import os
 import re
 import stat
@@ -8,6 +9,16 @@ from functools import lru_cache
 from pathlib import Path
 
 MAX_CASES = 100
+MAX_MEMORY = int(os.environ.get("KTDOJ_MAX_MEMORY_MIB", "1024"))
+if not 32 <= MAX_MEMORY <= 1024:
+    raise ValueError("KTDOJ_MAX_MEMORY_MIB must be in 32..1024")
+
+
+def valid_limits(seconds, memory):
+    return (type(seconds) in (int, float) and 0.1 <= seconds <= 10
+            and type(memory) is int and 32 <= memory <= MAX_MEMORY)
+
+
 MAX_FIELD = 16 << 20
 MAX_TOTAL = 256 << 20
 SMALL_FIELD = 16 << 10
@@ -28,10 +39,10 @@ def digest(data):
 def grading_seconds(manifest):
     seconds = manifest["seconds"]
     count = len(manifest["tests"])
-    if type(seconds) is not int or not 1 <= seconds <= 3 or not 1 <= count <= MAX_CASES:
+    if not valid_limits(seconds, manifest.get("memory", 32)) or not 1 <= count <= MAX_CASES:
         raise ValueError("Invalid grading limits")
     # Compilation, per-case sandbox startup/checking, and worst-case wall time.
-    return max(125, 45 + count * (WALL_FACTOR * seconds + 2))
+    return max(125, math.ceil(45 + count * (WALL_FACTOR * seconds + 2)))
 
 
 def validate_tests(tests):

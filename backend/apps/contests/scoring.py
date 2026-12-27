@@ -1,10 +1,11 @@
-"""Pilot rules for §3.4. Only the published Run contributes to a standing."""
+"""Official standings and private, time-aligned replays of past contests."""
 from collections import defaultdict
+from datetime import timedelta
 from hashlib import sha256
 from math import isfinite
 
 from django.core.exceptions import ValidationError
-from django.db.models import Exists, F, OuterRef, Q
+from django.db.models import Exists, F, OuterRef, Prefetch, Q
 from django.utils import timezone
 
 from apps.submissions.models import Run, Submission
@@ -41,9 +42,9 @@ def group_scores(cases):
     return groups, maxima
 
 
-def score_cell(contest, problem, submissions, start):
+def score_cell(contest, problem, submissions, start, *, replay=False):
     maximum = contest.maximum(problem)
-    best = elapsed = before = attempts = 0
+    best = elapsed = before = attempts = wrong = 0
     pending = False
     groups, maxima = {}, {}
     for submission in submissions:
@@ -85,24 +86,29 @@ def score_cell(contest, problem, submissions, start):
             best = value
             elapsed = (submission.created - start).total_seconds()
             before = attempts
+        if run.verdict != "AC":
+            wrong += 1
         attempts += 1
 
     return {
         "points": best, "solved": best == maximum, "elapsed": elapsed,
         "attempts": len(submissions), "penalty": before * contest.penalty, "pending": pending,
         "first": False,
+        **({"wrong": wrong} if replay else {}),
     }
 
 
-def individual_score(submission):
+def individual_score(submission, *, manifest=None):
     """Scale one entry submission using the same rules as a single-row standing."""
     contest = submission.entry.contest
     maximum = contest.maximum(submission.problem)
     points = None
     if submission.current and submission.current.state == "D":
         submission.in_flight = False
-        submission.scale = submission.manifest.get("maximum", submission.problem.points)
-        submission.partial_allowed = submission.manifest.get("partial", submission.problem.partial)
+        if manifest is None:
+            manifest = submission.manifest
+        submission.scale = manifest.get("maximum", submission.problem.points)
+        submission.partial_allowed = manifest.get("partial", submission.problem.partial)
         cell = score_cell(contest, submission.problem, [submission], submission.entry.begins)
         if not cell["pending"]:
             points = cell["points"]
@@ -135,25 +141,48 @@ def visible_submissions(contest, now, virtual=None):
     return qs.order_by("created", "pk")
 
 
-def standings(contest, now=None, *, virtual=None, problems=None):
+def _historical_submissions(submissions, cutoff):
+    """Reconstruct the result published by the judge at cutoff, including rejudges."""
+    runs = Run.objects.filter(
+        finished__lte=cutoff, state__in=("D", "CE"),
+    ).only("submission_id", "state", "verdict", "points", "cases").order_by("-finished", "-pk")
+    live = Run.objects.filter(submission=OuterRef("pk"), created__lte=cutoff).filter(
+        Q(finished__gt=cutoff) | Q(finished=None, state__in=("QU", "P", "G"))
+    )
+    return submissions.filter(created__lte=cutoff).annotate(in_flight=Exists(live)).prefetch_related(
+        Prefetch("runs", queryset=runs, to_attr="past_runs")
+    )
+
+
+def standings(contest, now=None, *, virtual=None, problems=None, replay=False):
     """Return a consistent public projection or one private virtual session."""
     now = now or timezone.now()
     if not contest.published or contest.cancellation_reason or (not virtual and now < contest.start):
         return {"rows": [], "pending": False, "version": ""}
     if problems is None:
-        problems = list(contest.problems.only("pk", "points", "partial").order_by("pk"))
+        problems = list(contest.ordered_problems().only("pk", "points", "partial"))
     entries = contest.entries.filter(accepted=True, virtual=bool(virtual)).order_by("pk")
     if virtual:
         entries = entries.filter(pk=virtual.pk)
     entries = list(entries)
     entry_ids = {e.pk for e in entries}
-    live = Run.objects.filter(submission=OuterRef("pk"), state__in=("QU", "P", "G"))
     submissions = visible_submissions(contest, now, virtual).annotate(
-        in_flight=Exists(live), scale=F("manifest__maximum"), partial_allowed=F("manifest__partial"),
-    ).select_related("current").only(
-        "entry_id", "user_id", "problem_id", "created", "current__id", "current__state", "current__finished",
-        "current__verdict", "current__points", "current__cases",
+        scale=F("manifest__maximum"), partial_allowed=F("manifest__partial"),
     )
+    fields = ("entry_id", "user_id", "problem_id", "created")
+    historical = replay and not virtual and now < contest.end
+    if historical:
+        # Freeze is exclusive for both submissions and completed runs.
+        cutoff = contest.freeze - timedelta(microseconds=1) if contest.frozen(now) else now
+        submissions = _historical_submissions(submissions.only(*fields), cutoff)
+    else:
+        if virtual:
+            submissions = submissions.filter(created__lte=now)
+        live = Run.objects.filter(submission=OuterRef("pk"), state__in=("QU", "P", "G"))
+        submissions = submissions.annotate(in_flight=Exists(live)).select_related("current").only(
+            *fields, "current__id", "current__state", "current__finished",
+            "current__verdict", "current__points", "current__cases",
+        )
     grouped = defaultdict(list)
     version = sha256()
     by_id = {p.pk: p for p in problems}
@@ -165,7 +194,12 @@ def standings(contest, now=None, *, virtual=None, problems=None):
             s.scale = p.points
         if s.partial_allowed is None:
             s.partial_allowed = p.partial
-        if not virtual and contest.frozen(now):
+        if historical:
+            # A failed rejudge or skipped case never replaces an earlier published result.
+            s.current = next((run for run in s.past_runs
+                              if not any(case.get("verdict") == "SC" for case in run.cases)), None)
+            del s.past_runs
+        elif not virtual and contest.frozen(now):
             # A pre-freeze receipt may still be waiting for its first result.
             if s.current and s.current.finished and s.current.finished >= contest.freeze:
                 s.current = None
@@ -173,14 +207,10 @@ def standings(contest, now=None, *, virtual=None, problems=None):
         grouped[s.entry_id, s.problem_id].append(s)
         version.update(f"{s.pk}/{s.current_id}/{int(s.in_flight)};".encode())
 
-    first = {}
     rows = []
     start = virtual.begins if virtual else contest.start
     for entry in entries:
-        cells = [score_cell(contest, p, grouped[entry.pk, p.pk], start) for p in problems]
-        for i, cell in enumerate(cells):
-            if cell["solved"]:
-                first[i] = min(first.get(i, cell["elapsed"]), cell["elapsed"])
+        cells = [score_cell(contest, p, grouped[entry.pk, p.pk], start, replay=replay) for p in problems]
         last = max((cell["elapsed"] for cell in cells), default=0)
         penalty = sum(cell["penalty"] for cell in cells)
         if contest.format == "ICPC":
@@ -195,6 +225,15 @@ def standings(contest, now=None, *, virtual=None, problems=None):
             "last": last, "cells": cells, "attempts": sum(cell["attempts"] for cell in cells),
             "pending": any(cell["pending"] for cell in cells),
         })
+    return _rank(contest, rows, version)
+
+
+def _rank(contest, rows, version):
+    first = {}
+    for row in rows:
+        for i, cell in enumerate(row["cells"]):
+            if cell["solved"]:
+                first[i] = min(first.get(i, cell["elapsed"]), cell["elapsed"])
     rows.sort(key=lambda row: ranking_key(contest, row))
     previous = None
     rank = 0
@@ -208,3 +247,21 @@ def standings(contest, now=None, *, virtual=None, problems=None):
             cell["first"] = cell["solved"] and first[j] == cell["elapsed"]
         version.update(repr(row).encode())
     return {"rows": rows, "pending": any(r["pending"] for r in rows), "version": version.hexdigest()[:12]}
+
+
+def replay_boards(contest, practice, now, problems=None):
+    """Return the official snapshot and a separately ranked copy with just this virtual entry."""
+    if problems is None:
+        problems = list(contest.ordered_problems().only("pk", "points", "partial"))
+    elapsed = min(max(now - practice.begins, timedelta()), contest.end - contest.start)
+    replay_at = contest.start + elapsed
+    official = standings(contest, replay_at, problems=problems, replay=True)
+    personal = standings(contest, now, virtual=practice, problems=problems, replay=True)
+    # Ranks and first solves can change in the simulation, never in the official snapshot.
+    rows = [dict(row, cells=[cell.copy() for cell in row["cells"]]) for row in official["rows"]]
+    rows.extend(personal["rows"])
+    version = sha256((official["version"] + personal["version"]).encode())
+    combined = _rank(contest, rows, version)
+    combined.update(replay_at=replay_at, elapsed=int(elapsed.total_seconds()),
+                    frozen=contest.frozen(replay_at), finished=now >= practice.deadline)
+    return official, combined

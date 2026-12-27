@@ -23,6 +23,8 @@ services:
     environment:
       <<: &database
         KTDOJ_TEST_ROOT: /testdata
+        KTDOJ_MAX_MEMORY_MIB: ${KTDOJ_MAX_MEMORY_MIB:-1024}
+        KTDOJ_SERIAL_GRADING: ${KTDOJ_SERIAL_GRADING:-1}
         POSTGRES_HOST: db
         POSTGRES_DB: ${POSTGRES_DB:?}
         POSTGRES_USER: ${POSTGRES_USER:?}
@@ -53,8 +55,6 @@ services:
 
   judge: &judge-service
     image: ktdoj-judge
-    environment:
-      KTDOJ_TEST_ROOT: /testdata
     build:
       context: ./judge-server
       dockerfile: ../infrastructure/judge/Dockerfile
@@ -62,29 +62,45 @@ services:
       additional_contexts:
         bridge: ./backend/judge_bridge
         fixtures: ./infrastructure/judge
-    restart: on-failure:3
-    init: true
-    network_mode: none
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    read_only: true
-    tmpfs:
-      - /tmp:rw,exec,nosuid,nodev,size=160m,mode=1777
-    cpus: 1.0
-    mem_limit: 640m
-    memswap_limit: 640m
-    pids_limit: 64
+    <<: &judge-runtime
+      environment: &judge-env
+        KTDOJ_TEST_ROOT: /testdata
+        KTDOJ_MAX_MEMORY_MIB: ${KTDOJ_MAX_MEMORY_MIB:-1024}
+      restart: on-failure:3
+      init: true
+      network_mode: none
+      cap_drop: [ALL]
+      security_opt: [no-new-privileges:true]
+      read_only: true
+      tmpfs:
+        - /tmp:rw,exec,nosuid,nodev,size=160m,mode=1777
+      cpus: 1.0
+      mem_limit: ${KTDOJ_JUDGE_RAM:-2g}
+      memswap_limit: ${KTDOJ_JUDGE_RAM:-2g}
+      pids_limit: 64
+      healthcheck:
+        test: ["CMD", "test", "-S", "/exchange/judge.sock"]
+        interval: 5s
+        retries: 10
     volumes:
       - exchange:/exchange
       - testdata:/testdata:ro
-    healthcheck:
-      test: ["CMD", "test", "-S", "/exchange/judge.sock"]
-      interval: 5s
-      retries: 10
+
+  judge-2:
+    <<: *judge-runtime
+    profiles: ["parallel"]
+    image: ktdoj-judge
+    pull_policy: never
+    volumes:
+      - exchange_2:/exchange
+      - testdata:/testdata:ro
 
   review-judge:
     <<: *judge-service
     image: ktdoj-review-judge
+    environment:
+      <<: *judge-env
+      KTDOJ_REVIEW: "1"
     volumes:
       - review_exchange:/exchange
       - testdata:/testdata:ro
@@ -108,7 +124,7 @@ services:
       review-judge:
         condition: service_healthy
 
-  bridge:
+  bridge: &bridge-service
     image: ktdoj-backend
     command: ["python", "manage.py", "bridge"]
     restart: on-failure:3
@@ -122,8 +138,24 @@ services:
       judge:
         condition: service_healthy
 
+  bridge-2:
+    <<: *bridge-service
+    profiles: ["parallel"]
+    environment:
+      <<: *database
+      KTDOJ_MACHINE: judge-2
+    volumes:
+      - exchange_2:/exchange
+      - testdata:/testdata:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+      judge-2:
+        condition: service_healthy
+
 volumes:
   review_exchange:
   testdata:
   exchange:
+  exchange_2:
   postgres_data:

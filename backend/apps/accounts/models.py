@@ -1,5 +1,8 @@
-from django.db import models
+from uuid import uuid4
+
 from django.contrib.auth.models import User
+from django.db import models
+from django.urls import reverse
 
 
 class Profile(models.Model):
@@ -8,6 +11,17 @@ class Profile(models.Model):
 
     def __str__(self):
         return self.user.username
+
+
+class Avatar(models.Model):
+    # Keep the image out of profile and ranking queries.
+    user = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True)
+    version = models.UUIDField(default=uuid4, unique=True, editable=False)
+    image = models.BinaryField()
+
+    @staticmethod
+    def url_for(version):
+        return reverse("avatar", args=[version]) if version else None
 
 
 class PendingRegistration(models.Model):

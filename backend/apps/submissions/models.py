@@ -2,6 +2,7 @@ from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.core.exceptions import ValidationError
 from django.contrib.auth.models import User
+from .languages import REGISTRY
 
 
 class Submission(models.Model):
@@ -30,6 +31,7 @@ class Run(models.Model):
     state = models.CharField(max_length=4, default="QU", db_index=True)
     started = models.DateTimeField(null=True)
     worker = models.UUIDField(null=True)
+    machine = models.CharField(max_length=50, blank=True, default="")
     expires = models.DateTimeField(null=True)
     retries = models.PositiveSmallIntegerField(default=0)
     verdict = models.CharField(max_length=10, blank=True)
@@ -38,11 +40,24 @@ class Run(models.Model):
     memory = models.PositiveIntegerField(null=True)
     output = models.TextField(blank=True)
     cases = models.JSONField(default=list)
+    completed_cases = models.PositiveIntegerField(null=True, editable=False)
+    total_cases = models.PositiveIntegerField(null=True, editable=False)
     finished = models.DateTimeField(null=True)
 
     class Meta:
+        indexes = [
+            models.Index(fields=["id"], condition=models.Q(state="QU"), name="run_queue_fifo"),
+            models.Index(fields=["expires"], condition=models.Q(state__in=["P", "G"]), name="run_live_expiry"),
+        ]
         constraints = [models.UniqueConstraint(fields=["submission"], condition=models.Q(state__in=["QU","P","G"]),
                                                 name="single_live_run")]
+
+
+class JudgeWorker(models.Model):
+    """Individual bridge heartbeat. Station remains the shared administrative policy."""
+    name = models.CharField(max_length=50, primary_key=True)
+    last_seen = models.DateTimeField()
+    runtimes = models.JSONField(default=list)
 
 
 class Station(models.Model):
@@ -52,13 +67,18 @@ class Station(models.Model):
 
     cpp17 = models.BooleanField(default=True, verbose_name="C++17 (GCC 12)")
     python3 = models.BooleanField(default=True, verbose_name="Python 3.12")
+    c11 = models.BooleanField(default=True, verbose_name="C11 (GCC 12)")
+    java = models.BooleanField(default=True, verbose_name="Java 17")
+    rust = models.BooleanField(default=True, verbose_name="Rust 2021")
+    pascal = models.BooleanField(default=True, verbose_name="Pascal (Free Pascal)")
+    runtimes = models.JSONField(null=True, editable=False, verbose_name="Ngôn ngữ đã kiểm tra")
     per_minute = models.PositiveSmallIntegerField(
         default=20, validators=[MinValueValidator(1), MaxValueValidator(20)],
         verbose_name="Số lượt gửi mỗi người trong một phút",
     )
 
     def clean(self):
-        if self.enabled and not (self.cpp17 or self.python3):
+        if self.enabled and not any(getattr(self, lang.switch) for lang in REGISTRY.values()):
             raise ValidationError("Máy đang bật cần ít nhất một ngôn ngữ.")
 
     def __str__(self):

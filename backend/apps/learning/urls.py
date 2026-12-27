@@ -59,4 +59,6 @@ def learning(request):
         "plan":plan,"version":progress.edition.version,"algorithm":progress.edition.algorithm}
 
 
-urlpatterns = [path("learning/",learning)]
+from .knowledge import urlpatterns as knowledge_urls
+
+urlpatterns = [path("learning/",learning), *knowledge_urls]

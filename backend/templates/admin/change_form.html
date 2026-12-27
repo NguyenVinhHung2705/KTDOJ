@@ -1,0 +1,18 @@
+{% extends "admin/change_form.html" %}
+{% load kt_admin admin_urls %}
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Danh mục quản trị</a> ›
+    {% if has_view_permission %}<a href="{% url opts|admin_urlname:'changelist' %}">{{ opts|admin_name }}</a>{% else %}{{ opts|admin_name }}{% endif %} ›
+    {% if add %}Thêm mới{% else %}{{ original|truncatechars:70 }}{% endif %}
+  </div>
+{% endblock %}
+{% block content_title %}<h1>{{ opts|admin_name }} · {% if add %}Thêm mới{% elif has_change_permission %}Chỉnh sửa{% else %}Chi tiết{% endif %}</h1>{% endblock %}
+{% block field_sets %}
+  {% if adminform.fieldsets|length > 1 %}
+    <nav class="kt-jump" aria-label="Các phần của biểu mẫu">
+      {% for fieldset in adminform %}{% if fieldset.name %}<a href="#fieldset-0-{{ forloop.counter0 }}-heading">{{ fieldset.name }}</a>{% endif %}{% endfor %}
+    </nav>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

@@ -1,3 +1,4 @@
+from datetime import timedelta
 from io import BytesIO
 from xml.sax.saxutils import escape
 
@@ -6,6 +7,7 @@ from django.db.models import Count, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 
 from apps.contests.models import Entry
 from apps.discussions.models import Comment
@@ -13,16 +15,35 @@ from apps.submissions.grading import active_languages
 from apps.submissions.models import Submission
 from common.api import endpoint, fail, text
 from .casefiles import read_case
-from .models import Bookmark, Collection, Problem, Proposal
+from .models import Bookmark, Collection, Problem, ProblemPresence, Proposal
+
+
+def problem_entries(user, problem):
+    if not user.is_authenticated:
+        return Entry.objects.none()
+    return Entry.objects.filter(
+        contest__problems=problem, accepted=True, participants=user,
+        contest__published=True, contest__cancellation_reason="",
+    ).select_related("contest")
+
+
+def active_entries(entries, now):
+    # Virtual sessions have their own clock even after the original contest ends.
+    candidates = entries.filter(Q(virtual=True) | Q(contest__start__lte=now, contest__end__gt=now))
+    return [e for e in candidates if e.begins <= now < e.deadline]
 
 
 def in_exam(user, problem):
-    if not user.is_authenticated:
-        return False
-    now = timezone.now()
-    entries = Entry.objects.filter(contest__problems=problem, accepted=True,
-                                   participants=user, contest__published=True, contest__cancellation_reason="").select_related("contest")
-    return any(e.begins <= now < e.deadline for e in entries)
+    return bool(active_entries(problem_entries(user, problem), timezone.now()))
+
+
+def exam_info(entry, problem):
+    contest = entry.contest
+    return {
+        "id": contest.pk, "entry": entry.pk, "title": contest.title, "format": contest.format,
+        "virtual": entry.virtual, "deadline": entry.deadline, "maximum": contest.maximum(problem),
+        "partial": contest.format != "ICPC" and contest.partial and problem.partial,
+    }
 
 
 def info(p):
@@ -61,28 +82,66 @@ def catalog(request):
 @endpoint(public=True)
 def detail(request, code):
     p = public_problem(code)
-    locked = in_exam(request.user, p)
+    now = timezone.now()
+    entries = problem_entries(request.user, p)
+    active = active_entries(entries, now)
+    locked = bool(active)
     exam = None
     entry_id = request.GET.get("entry")
     if entry_id:
         if not entry_id.isdecimal() or len(entry_id) > 18 or not request.user.is_authenticated:
             fail("Phiên thi không hợp lệ.", 403)
-        entry = get_object_or_404(
-            Entry.objects.select_related("contest"), pk=entry_id, participants=request.user,
-            accepted=True, contest__published=True, contest__problems=p, contest__cancellation_reason="",
-        )
-        contest = entry.contest
-        exam = {"id": contest.id, "title": contest.title, "format": contest.format,
-                "virtual": entry.virtual, "deadline": entry.deadline, "maximum": contest.maximum(p),
-                "partial": contest.format != "ICPC" and contest.partial and p.partial}
+        entry = next((e for e in active if e.pk == int(entry_id)), None)
+        if entry is None:
+            # Old submission links still open the original draft after the deadline.
+            entry = get_object_or_404(entries, pk=entry_id)
+            if now < entry.begins:
+                fail("Không tìm thấy phiên thi.", 404)
+        exam = exam_info(entry, p)
     imported = getattr(p, "importitem", None)
     credit = (dict(url=imported.url, **{k: imported.payload.get(k) for k in ("author", "license", "tags", "algorithm")})
               if imported and not locked else None)
-    return {**info(p), "credit":credit, "exam":exam, "statement":p.statement, "input":p.input_format, "output":p.output_format,
+    return {**info(p), "credit":credit, "exam":exam, "now":now,
+            "sessions":[exam_info(e, p) for e in sorted(active, key=lambda e: (e.deadline, e.pk))],
+            "statement":p.statement, "input":p.input_format, "output":p.output_format,
             "source":p.source, "seconds":p.seconds, "memory":p.memory, "partial":p.partial,
+            "subtasks":p.subtask_points(),
             "languages":active_languages(), "samples":[{"input":t["input"],"output":t["output"]} for raw in p.tests if raw.get("sample") for t in [read_case(raw)]],
             "hint":"" if locked or not request.user.is_authenticated else p.hint, "solution":"" if locked or not request.user.is_authenticated else p.solution,
             "locked":locked, "lists":list(Bookmark.objects.filter(problem=p, user_id=request.user.pk).values_list("label",flat=True))}
+
+
+@never_cache
+@endpoint(["GET", "POST"], public=True)
+def presence(request, code):
+    # Avoid loading the statement, solution or test manifest on every heartbeat.
+    problem = get_object_or_404(Problem.objects.only("pk"), code=code, status="public")
+    now = timezone.now()
+    expires = now + timedelta(seconds=25)
+    room = "practice"
+    entry_id = request.GET.get("entry")
+    if entry_id is not None:
+        if not request.user.is_authenticated or not entry_id.isdecimal() or len(entry_id) > 18:
+            fail("Phiên thi không hợp lệ.", 403)
+        entry = get_object_or_404(problem_entries(request.user, problem), pk=entry_id)
+        if not entry.begins <= now < entry.deadline:
+            fail("Phiên thi không hoạt động.", 409)
+        room = ("virtual:" if entry.virtual else "contest:") + str(entry.contest_id)
+        expires = min(expires, entry.deadline)
+    if request.method == "POST":
+        if not request.user.is_authenticated:
+            fail("Cần đăng nhập.", 403)
+        owner = request.data.get("user")
+        if type(owner) is not int or owner != request.user.pk:
+            fail("Tài khoản đã thay đổi.", 409)
+        if entry_id is None and in_exam(request.user, problem):
+            fail("Hãy mở phiên thi đang hoạt động.", 409)
+        ProblemPresence.objects.filter(expires__lte=now).delete()
+        ProblemPresence.objects.bulk_create(
+            [ProblemPresence(problem=problem, room=room, user=request.user, expires=expires)],
+            update_conflicts=True, unique_fields=["problem", "room", "user"], update_fields=["expires"],
+        )
+    return {"count": ProblemPresence.objects.filter(problem=problem, room=room, expires__gt=now).count()}
 
 
 @endpoint(["POST"])

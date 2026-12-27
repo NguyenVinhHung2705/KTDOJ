@@ -7,7 +7,8 @@ from common.api import endpoint, fail
 
 from .exports import export_permissions
 from .models import Contest, Entry
-from .scoring import standings, individual_score
+from .private import controls
+from .scoring import individual_score, replay_boards, standings
 from .services import contest_by_id, register_entry
 
 
@@ -19,7 +20,8 @@ def summary(contest, now):
         "id": contest.pk, "title": contest.title, "format": contest.format, "status": status,
         "start": contest.start, "end": contest.end, "closes": contest.closes, "freeze": contest.freeze,
         "frozen": contest.frozen(now) and status == "live", "team": contest.team_mode, "rated": contest.rated,
-        "auto_accept": contest.auto_accept, "register": not contest.cancellation_reason and now < contest.closes,
+        "private": bool(contest.owner_id),
+        "auto_accept": contest.auto_accept, "register": not contest.owner_id and not contest.cancellation_reason and now < contest.closes,
         "virtual": status == "ended" and contest.allow_virtual,
         "reason": contest.cancellation_reason,
     }
@@ -36,7 +38,7 @@ def entry_info(entry):
 @endpoint(public=True)
 def contests(request):
     now = timezone.now()
-    contests = Contest.objects.filter(published=True).annotate(
+    contests = Contest.objects.filter(published=True, owner__isnull=True).annotate(
         registered=Count("entries", filter=Q(entries__accepted=True, entries__virtual=False))
     ).order_by("start", "pk")
     items = [dict(summary(c, now), registered=c.registered) for c in contests]
@@ -63,7 +65,7 @@ def personal_entries(user):
     return Entry.objects.filter(
         Q(team__isnull=True, user=user) | Q(team__isnull=False, participants=user),
         contest__published=True,
-    ).select_related("contest").prefetch_related("participants").distinct()
+    ).exclude(contest__owner__isnull=False, accepted=False).select_related("contest").prefetch_related("participants").distinct()
 
 
 def personal_results(user, entry, page):
@@ -87,7 +89,7 @@ def personal_results(user, entry, page):
 
 @endpoint(public=True)
 def detail(request, contest_id):
-    contest = contest_by_id(contest_id)
+    contest = contest_by_id(contest_id, viewer=request.user)
     now = timezone.now()
     user = request.user
     info = summary(contest, now)
@@ -95,10 +97,12 @@ def detail(request, contest_id):
     official = next((e for e in entries if not e.virtual), None)
     practice = next((e for e in entries if e.virtual), None)
     admitted = official and official.accepted
-    opened = info["status"] == "ended" or (info["status"] == "live" and admitted)
-    problems = list(contest.problems.order_by("pk").defer("tests", "statement", "solution", "hint"))
+    host = bool(contest.owner_id and contest.owner_id == request.user.pk)
+    opened = info["status"] == "ended" or (info["status"] == "live" and (admitted or host))
+    problems = list(contest.ordered_problems().defer("tests", "statement", "solution", "hint"))
     tasks = []
-    for p in problems:
+    visible_problems = problems if opened or not contest.owner_id else []
+    for p in visible_problems:
         task = {"maximum": contest.maximum(p), "partial": contest.format != "ICPC" and contest.partial and p.partial}
         if opened and p.status == "public":
             task.update(code=p.code, title=p.title)
@@ -110,17 +114,25 @@ def detail(request, contest_id):
         announcements = announcements.filter(problem=None)
     else:
         announcements = announcements.filter(Q(problem=None) | Q(problem__status="public"))
-    board = standings(contest, now, problems=problems)
-    virtual_board = standings(contest, now, virtual=practice, problems=problems) if practice else None
+    virtual_view = request.GET.get("virtual") == "1"
+    snapshot = virtual_board = None
+    if practice and practice.accepted and info["status"] == "ended":
+        snapshot, virtual_board = replay_boards(contest, practice, now, problems)
+    # A replay request gets only the standings visible at its simulated time.
+    # The regular detail endpoint still includes the participant's private board.
+    board = snapshot if virtual_view and snapshot else standings(contest, now, problems=problems)
     page = request.GET.get("page", 1)
-    own = practice if request.GET.get("virtual") == "1" else official
+    own = practice if virtual_view else official
     return {
         **info, "now": now, "rules": contest.rules, "limit": contest.submission_limit,
         "penalty": contest.penalty, "lso": contest.lso, "ioi_time": contest.ioi_time,
-        "finalized": contest.finalized and not board["pending"], "finalized_at": contest.finalized_at,
+        "finalized": (contest.finalized or (bool(contest.owner_id) and info["status"] == "ended")) and not board["pending"],
+        "finalized_at": contest.finalized_at,
+        "controls": controls(contest, now) if host else None, "task_count": len(problems),
         "tasks": tasks, "official": entry_info(official) if official else None,
         "practice": entry_info(practice) if practice else None,
-        "board": board, "virtual_board": virtual_board, "exports": export_permissions(user, contest, now),
+        "board": board, "virtual_board": virtual_board,
+        "exports": [] if virtual_view and virtual_board else export_permissions(user, contest, now),
         "submissions": personal_results(user, own, page) if not info["frozen"] and opened else None,
         "announcements": [{
             "id": a.pk, "title": a.title, "text": a.text, "updated": a.updated, "edited": bool(a.revisions),
@@ -146,13 +158,18 @@ def history(request):
     items = []
     for entry in page:
         contest = entry.contest
-        board = standings(contest, now, virtual=entry if entry.virtual else None)
+        if entry.virtual:
+            _, board = replay_boards(contest, entry, now)
+        else:
+            board = standings(contest, now)
         row = next((r for r in board["rows"] if r["entry_id"] == entry.pk), None)
         items.append({
             **entry_info(entry), "contest": contest.pk, "title": contest.title, "format": contest.format,
-            "frozen": not entry.virtual and contest.frozen(now), "cancelled": bool(contest.cancellation_reason),
+            "frozen": board.get("frozen", contest.frozen(now)), "cancelled": bool(contest.cancellation_reason),
             "rank": row["rank"] if row else None, "points": row["points"] if row else None,
-            "final": (now >= entry.deadline if entry.virtual else contest.finalized) and not board["pending"],
+            "final": not contest.cancellation_reason and not board["pending"] and (
+                now >= entry.deadline if entry.virtual or contest.owner_id else contest.finalized
+            ),
             "version": board["version"],
         })
     return {"items": items, "pages": page.paginator.num_pages}

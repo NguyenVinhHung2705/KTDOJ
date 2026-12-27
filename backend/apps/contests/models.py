@@ -6,6 +6,10 @@ from django.utils import timezone
 
 
 class Contest(models.Model):
+    # Only link-only rooms have an owner. Existing official contests stay ownerless.
+    owner = models.ForeignKey(User, null=True, editable=False, related_name="private_contests", on_delete=models.PROTECT)
+    invite_code = models.CharField(max_length=64, null=True, unique=True, editable=False)
+    problem_order = models.JSONField(default=list, editable=False)
     title = models.CharField(max_length=180)
     rules = models.TextField()
     format = models.CharField(max_length=8, choices=[(s, s) for s in ("ICPC", "VNOJ", "IOI")])
@@ -36,6 +40,12 @@ class Contest(models.Model):
     cancellation_request = models.TextField(blank=True, editable=False)
 
     class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(owner__isnull=True) | models.Q(rated=False, team_mode=False, allow_virtual=False),
+                name="private_contest_individual_unrated",
+            )
+        ]
         permissions = [
             ("export_results", "Xuất bảng điểm cuộc thi"),
             ("export_submissions", "Xuất gói bài nộp cuộc thi"),
@@ -55,6 +65,13 @@ class Contest(models.Model):
 
     def maximum(self, problem):
         return 1 if self.format == "ICPC" else self.problem_points or problem.points
+
+    def ordered_problems(self):
+        if not self.problem_order:
+            return self.problems.order_by("pk")
+        position = models.Case(*(models.When(pk=pk, then=i) for i, pk in enumerate(self.problem_order)),
+                               default=len(self.problem_order), output_field=models.IntegerField())
+        return self.problems.order_by(position, "pk")
 
     def clean(self):
         if self.start and self.end:

@@ -1,0 +1,20 @@
+{% load kt_admin %}
+{% for group in app_list|admin_sections %}
+  <section class="module kt-section kt-{{ group.key }}">
+    <table>
+      <caption>{{ group.title }}</caption>
+      <tbody>
+      {% for item in group.items %}
+        <tr{% if item.url and item.url in request.path %} class="current-model"{% endif %}>
+          <th scope="row">
+            <a href="{{ item.url|default:item.add }}"{% if item.url and item.url in request.path %} aria-current="page"{% endif %}>{{ item.label }}</a>
+          </th>
+          <td>{% if item.add %}<a href="{{ item.add }}" class="kt-add" aria-label="Thêm · {{ item.label }}" title="Thêm · {{ item.label }}">+</a>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% empty %}
+  <p>Bạn chưa có quyền quản lý mục nào.</p>
+{% endfor %}

@@ -9,13 +9,14 @@ from apps.submissions.models import Submission, Run, Station
 from apps.submissions.views import queue_again
 from common.api import RequestError
 from .models import Audit
+from .display import ManagedAdmin
 
 admin.site.site_header = "KTDOJ · Quản trị"
 admin.site.site_title = "KTDOJ"
 admin.site.index_title = "Quản lý hệ thống"
 
 
-class ReadOnly(admin.ModelAdmin):
+class ReadOnly(ManagedAdmin):
     def has_add_permission(self, request):
         return False
 
@@ -27,11 +28,27 @@ class ReadOnly(admin.ModelAdmin):
 
 
 @admin.register(Problem)
-class ProblemAdmin(admin.ModelAdmin):
+class ProblemAdmin(ManagedAdmin):
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "memory":
+            from judge_bridge.cases import MAX_MEMORY
+            kwargs.update(max_value=MAX_MEMORY, initial=min(256, MAX_MEMORY))
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
     list_display = ("code","title","topic","difficulty","points","status","version")
     list_filter = ("status","difficulty","topic")
     search_fields = ("code","title")
     readonly_fields = ("version","updated")
+    list_display_links = ("code", "title")
+    ordering = ("-updated",)
+    fieldsets = (
+        ("Thông tin bài tập", {"fields": ("title", "code", "topic", "difficulty", "author", "source")}),
+        ("Nội dung đề", {"fields": ("statement", "input_format", "output_format")}),
+        ("Giới hạn và bộ test", {"fields": ("seconds", "memory", "points", "partial", "subtasks", "tests")}),
+        ("Hướng dẫn giải", {"fields": ("hint", "solution")}),
+        ("Xuất bản", {"fields": ("status", "version", "updated")}),
+    )
+
     def get_prepopulated_fields(self, request, obj=None):
         return {} if obj else {"code": ("title",)}
 
@@ -64,14 +81,16 @@ class ProblemRevisionAdmin(ReadOnly):
 
 
 @admin.register(Proposal)
-class ProposalAdmin(admin.ModelAdmin):
+class ProposalAdmin(ManagedAdmin):
+    search_fields = ("subject", "author__username")
     list_display = ("subject","author","state","updated")
     list_filter = ("state",)
     readonly_fields = ("author","subject","body")
 
 
 @admin.register(Comment)
-class CommentAdmin(admin.ModelAdmin):
+class CommentAdmin(ManagedAdmin):
+    search_fields = ("problem__code", "author__username", "text")
     list_display = ("problem","author","text","hidden","created")
     readonly_fields = ("problem","author","text")
     list_filter = ("hidden",)
@@ -79,6 +98,8 @@ class CommentAdmin(admin.ModelAdmin):
 
 @admin.register(Submission)
 class SubmissionAdmin(ReadOnly):
+    search_fields = ("=id", "problem__code", "user__username")
+    ordering = ("-id",)
     list_display = ("id","problem","user","created","language","preview","current_id")
     list_filter = ("language","preview")
     fields = list_display[:-1]
@@ -101,15 +122,26 @@ class SubmissionAdmin(ReadOnly):
 
 @admin.register(Run)
 class RunAdmin(ReadOnly):
-    list_display = ("id","submission_id","state","created","finished","retries")
+    search_fields = ("=id", "=submission__id", "submission__user__username")
+    ordering = ("-id",)
+    list_display = ("id","submission_id","machine","state","created","finished","retries")
     list_filter = ("state",)
-    fields = ("submission","state","worker","created","started","finished","retries","expires")
+    fields = ("submission","state","machine","worker","created","started","finished","retries","expires")
 
 
 @admin.register(Station)
-class StationAdmin(admin.ModelAdmin):
+class StationAdmin(ManagedAdmin):
     list_display = ("name","last_seen","enabled")
-    readonly_fields = ("name","last_seen")
+    readonly_fields = ("name","last_seen","runtimes")
+    fieldsets = (
+        ("Trạng thái máy chấm", {"fields": ("name", "enabled", "last_seen", "per_minute")}),
+        ("Ngôn ngữ cho phép", {"fields": ("cpp17", "python3", "c11", "java", "rust", "pascal", "runtimes")}),
+    )
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "cpp17":
+            kwargs["label"] = "C++ (tất cả các chuẩn, GCC 12)"
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
 
     def has_add_permission(self, request):
         return False
@@ -120,12 +152,17 @@ class StationAdmin(admin.ModelAdmin):
 
 @admin.register(Audit)
 class AuditAdmin(ReadOnly):
+    search_fields = ("actor__username", "action", "target")
     list_display = ("created","actor","action","target")
 
 
 @admin.register(LogEntry)
 class LogAdmin(ReadOnly):
+    search_fields = ("user__username", "object_repr")
     list_display = ("action_time","user","object_repr","action_flag")
 
 
-admin.site.register(Topic)
+@admin.register(Topic)
+class TopicAdmin(ManagedAdmin):
+    search_fields = ("name",)
+    list_display = ("name", "prerequisite")

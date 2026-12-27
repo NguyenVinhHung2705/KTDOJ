@@ -5,23 +5,32 @@ from apps.problems.casefiles import prepare_tests
 from judge_bridge.cases import INLINE_BUDGET, PROFILE, SMALL_FIELD, digest
 from judge_bridge.protocol import ProtocolError
 
-LANGUAGES = {"CPP17": "C++17 (GCC 12)", "PY3": "Python 3.12"}
+from .languages import LANGUAGES, LEGACY, REGISTRY
 
 
-def active_languages(station=None):
+def active_languages(station=None, pool=None):
     if station is None:
         from .models import Station
         station = Station.objects.first()
-    if not station:
+    if not station or not station.enabled:
         return {}
-    return {key: LANGUAGES[key] for key, enabled in (
-        ("CPP17", station.cpp17), ("PY3", station.python3)
-    ) if enabled}
+    if pool is None:
+        from .queueing import workers
+        pool = list(workers())
+    ready = set(station.runtimes if station.runtimes is not None else LEGACY)
+    if pool:
+        ready.intersection_update(code for worker in pool for code in worker.runtimes)
+    return {code: lang.label for code, lang in REGISTRY.items()
+            if code in ready and getattr(station, lang.switch)}
 
 
-def snapshot(problem, preview, stdin):
+def snapshot(problem, preview, stdin, *, review=False):
     problem.clean()
     tests = [{"input": stdin, "output": "", "weight": 1}] if preview else problem.tests
+    # The review judge verifies the original examples too. Student points come only from hidden groups.
+    grouped = problem.subtasks and not preview and not review
+    if grouped:
+        tests = [test for test in tests if not test.get("sample")]
     # Review jobs can use unsaved problems. Keep the common, already staged
     # submission path free of volume I/O, including when a student runs a preview.
     inline = [t for t in tests if "files" not in t]
@@ -35,6 +44,8 @@ def snapshot(problem, preview, stdin):
         "maximum": problem.points, "partial": problem.partial,
         "tests": deepcopy(tests),
     }
+    if grouped:
+        data["subtasks"] = True
     data["checksum"] = digest(data)
     return data
 
@@ -47,8 +58,11 @@ def score(attempt, manifest, preview):
     for pos, result in enumerate(attempt.results):
         test = tests[pos]
         batch = str(test.get("batch") or "")
-        groups[("group", batch) if batch else ("test", pos)].append((result.points, test["weight"]))
-        cases.append({"position": pos + 1, "verdict": result.verdict, "points": result.points,
+        earned = result.points
+        if manifest.get("subtasks") and result.verdict != "AC":
+            earned = 0
+        groups[("group", batch) if batch else ("test", pos)].append((earned, test["weight"]))
+        cases.append({"position": pos + 1, "verdict": result.verdict, "points": earned,
                       "maximum": test["weight"], "seconds": result.seconds,
                       "memory": result.memory_kib, "batch": batch})
     if attempt.state == "D":
@@ -64,5 +78,7 @@ def score(attempt, manifest, preview):
                 raise ProtocolError("Invalid total")
             summary["points"] = round(points * manifest["maximum"] / total, 3) if (
                 points == total or manifest["partial"]) else 0
+            if manifest.get("subtasks") and 0 < points < total:
+                summary["verdict"] = "PAC"
     return dict(state=summary["state"], verdict=summary["verdict"], points=summary["points"],
                 seconds=summary.get("seconds"), memory=summary.get("memory_kib"), cases=cases)

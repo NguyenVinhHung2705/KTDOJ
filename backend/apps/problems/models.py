@@ -40,8 +40,10 @@ class Problem(models.Model):
     solution = models.TextField(blank=True)
     tests = models.JSONField(default=list, help_text='Danh sách các test gồm input, output, weight, sample.')
     partial = models.BooleanField(default=True)
-    seconds = models.PositiveSmallIntegerField(default=1, validators=[MinValueValidator(1), MaxValueValidator(3)])
-    memory = models.PositiveSmallIntegerField(default=256, validators=[MinValueValidator(32), MaxValueValidator(256)])
+    subtasks = models.BooleanField(default=False, verbose_name="Chấm theo subtask",
+        help_text="Mỗi test ẩn cần batch (tên nhóm) và weight (điểm nhóm). Tổng điểm các nhóm phải bằng điểm bài. Ví dụ không tính điểm.")
+    seconds = models.FloatField(default=1, validators=[MinValueValidator(0.1), MaxValueValidator(10)])
+    memory = models.PositiveSmallIntegerField(default=256, validators=[MinValueValidator(32), MaxValueValidator(1024)])
     status = models.CharField(max_length=12, choices=[("draft","Bản nháp"),("public","Công khai"),("archived","Lưu trữ")], default="draft")
     version = models.PositiveIntegerField(default=1, editable=False)
     updated = models.DateTimeField(auto_now=True)
@@ -50,10 +52,26 @@ class Problem(models.Model):
     def __str__(self):
         return f"{self.code} · {self.title}"
 
+    def subtask_points(self):
+        if not self.subtasks:
+            return {}
+        groups = {}
+        for test in self.tests:
+            if test.get("sample"):
+                continue
+            name = test.get("batch", "")
+            if not name.strip() or name != name.strip():
+                raise ValidationError("Mỗi test ẩn phải thuộc một subtask có tên hợp lệ.")
+            groups[name] = test["weight"]
+        if not self.partial or not groups or sum(groups.values()) != self.points:
+            raise ValidationError("Cần bật điểm thành phần và chia đủ điểm bài cho các subtask.")
+        return groups
+
     def clean(self):
         if self.code != slugify(self.code):
             raise ValidationError("Mã bài cần viết thường, không dấu.")
         validate_problem_tests(self.tests)
+        self.subtask_points()
         if self.status == "public" and not any(t.get("sample") for t in self.tests):
             raise ValidationError("Cần ít nhất một test ví dụ.")
 
@@ -75,6 +93,19 @@ class Problem(models.Model):
             problem=self, version=self.version,
             content={f.attname: getattr(self, f.attname) for f in self._meta.fields if f.name != "updated"},
         )
+
+
+class ProblemPresence(models.Model):
+    """One short-lived lease per account, problem and practice/contest room."""
+    problem = models.ForeignKey(Problem, on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    room = models.CharField(max_length=32)
+    expires = models.DateTimeField(db_index=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["problem", "room", "user"], name="unique_problem_presence"),
+        ]
 
 
 class ProblemRevision(models.Model):

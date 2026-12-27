@@ -1,10 +1,11 @@
 from django.contrib import admin
+from apps.administration.display import ManagedAdmin
 
 from .models import Assessment, Curriculum, Plan
 
 
 @admin.register(Curriculum)
-class CurriculumAdmin(admin.ModelAdmin):
+class CurriculumAdmin(ManagedAdmin):
     list_display = ("version", "algorithm", "published", "published_at")
     list_filter = ("published",)
     actions = None
@@ -18,7 +19,7 @@ class CurriculumAdmin(admin.ModelAdmin):
         return bool(obj and not obj.published_at and super().has_delete_permission(request, obj))
 
 
-class HistoryAdmin(admin.ModelAdmin):
+class HistoryAdmin(ManagedAdmin):
     list_select_related = ("user",)
     search_fields = ("user__username",)
 

@@ -15,6 +15,8 @@ from .services import contest_by_id
 def export_permissions(user, contest, now):
     if not user.is_authenticated or contest.cancellation_reason or now < contest.start:
         return []
+    if contest.owner_id:
+        return ["csv"] if user.pk == contest.owner_id else []
     allowed = []
     if user.has_perm("contests.export_results"):
         allowed.append("csv")
@@ -35,7 +37,7 @@ def result_file(contest, board, now):
     writer = csv.writer(output)
     unit = "phút" if contest.format == "ICPC" else "giây"
     status = "Đóng băng" if contest.frozen(now) else (
-        "Đã chốt" if contest.finalized and not board["pending"] else "Tạm thời"
+        "Đã chốt" if (contest.finalized or (contest.owner_id and now >= contest.end)) and not board["pending"] else "Tạm thời"
     )
     headers = ["Hạng", "Thí sinh / Đội", "Điểm", f"Thời gian ({unit})", "Phạt (phút)", "Mốc cuối (giây)"]
     for i in range(contest.problems.count()):
@@ -66,7 +68,7 @@ def submission_file(contest, board, now):
 
 @endpoint()
 def export(request, contest_id, kind):
-    contest = contest_by_id(contest_id)
+    contest = contest_by_id(contest_id, viewer=request.user)
     now = timezone.now()
     if kind not in export_permissions(request.user, contest, now):
         fail("Không có quyền xuất dữ liệu này vào lúc này.", 403)

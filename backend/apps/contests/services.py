@@ -16,13 +16,17 @@ def scoreboard(contest):
     return standings(contest)["rows"]
 
 
-def contest_by_id(contest_id, *, lock=False):
+def contest_by_id(contest_id, *, lock=False, viewer=None):
     if type(contest_id) is not int or not 0 < contest_id < 2**63:
         fail("Mã cuộc thi không hợp lệ.", 404)
     contests = Contest.objects.filter(published=True)
     if lock:
         contests = contests.select_for_update()
     contest = contests.filter(pk=contest_id).first()
+    if contest and contest.owner_id:
+        if not viewer or not viewer.is_authenticated or (
+                viewer.pk != contest.owner_id and not contest.entries.filter(user=viewer, accepted=True).exists()):
+            fail("Không tìm thấy cuộc thi.", 404)
     if not contest:
         fail("Không tìm thấy cuộc thi.", 404)
     return contest
@@ -55,8 +59,12 @@ def register_entry(user, contest_id, team_id=None, *, virtual=False):
         members = list(team.members.values_list("pk", flat=True))
         validate_roster(contest, team, members)
     validate_problems(list(contest.problems.all()))
-    entry = entries.create(
-        contest=contest, user=user, team=team, name=team.name if team else user.username,
+    return create_entry(contest, user, members, team=team, virtual=virtual, now=now)
+
+
+def create_entry(contest, user, members, *, team=None, virtual=False, now=None):
+    entry = contest.entries.create(
+        user=user, team=team, name=team.name if team else user.username,
         accepted=virtual or contest.auto_accept, virtual=virtual, started=now if virtual else contest.start,
     )
     entry.participants.set(members)

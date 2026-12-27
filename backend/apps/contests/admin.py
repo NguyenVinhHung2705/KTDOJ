@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.administration.models import Audit
+from apps.administration.display import ManagedAdmin
 from apps.problems.models import Problem
 
 from .models import Announcement, Contest, Entry
@@ -14,7 +15,7 @@ from .scoring import validate_problems
 from .services import finalize_contest
 
 
-class PreserveHistoryAdmin(admin.ModelAdmin):
+class PreserveHistoryAdmin(ManagedAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
@@ -48,12 +49,24 @@ class ContestForm(forms.ModelForm):
 @admin.register(Contest)
 class ContestAdmin(PreserveHistoryAdmin):
     form = ContestForm
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(owner__isnull=True)
+
     list_display = ("title", "format", "start", "end", "team_mode", "published", "rated", "finalized")
     list_filter = ("format", "published", "team_mode", "rated", "finalized")
     search_fields = ("title",)
     filter_horizontal = ("problems",)
     readonly_fields = ("finalized", "finalized_at", "cancellation_request")
     actions = ("finalize", "duplicate")
+    fieldsets = (
+        ("Thông tin cuộc thi", {"fields": ("title", "format", "rules", "team_mode")}),
+        ("Lịch thi và đăng ký", {"fields": ("start", "end", "registration_close", "freeze", "auto_accept", "allow_virtual")}),
+        ("Danh sách bài thi", {"fields": ("problems",)}),
+        ("Luật tính điểm", {"fields": ("submission_limit", "penalty_minutes", "problem_points", "partial", "lso", "ioi_time", "rated")}),
+        ("Công bố và chốt kết quả", {"fields": ("published", "finalized", "finalized_at")}),
+        ("Hủy cuộc thi", {"classes": ("collapse",), "fields": ("cancellation_reason", "cancellation_request")}),
+    )
 
     def save_model(self, request, obj, form, change):
         action = "contest.update" if change else "contest.create"
@@ -135,11 +148,21 @@ class DecisionForm(forms.ModelForm):
         return data
 
 
+class OfficialContestRelatedAdmin(PreserveHistoryAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(contest__owner__isnull=True)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "contest":
+            kwargs["queryset"] = Contest.objects.filter(owner__isnull=True)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
 @admin.register(Entry)
-class EntryAdmin(PreserveHistoryAdmin):
+class EntryAdmin(OfficialContestRelatedAdmin):
     form = DecisionForm
     list_display = ("name", "contest", "accepted", "rejected", "virtual", "started")
-    list_filter = ("accepted", "rejected", "virtual", "contest")
+    list_filter = ("accepted", "rejected", "virtual", ("contest", admin.RelatedOnlyFieldListFilter))
     search_fields = ("name", "user__username")
     readonly_fields = ("contest", "user", "team", "participants", "name", "accepted", "rejected", "virtual", "started")
 
@@ -153,9 +176,9 @@ class EntryAdmin(PreserveHistoryAdmin):
 
 
 @admin.register(Announcement)
-class AnnouncementAdmin(PreserveHistoryAdmin):
+class AnnouncementAdmin(OfficialContestRelatedAdmin):
     list_display = ("title", "contest", "participants_only", "updated")
-    list_filter = ("participants_only", "contest")
+    list_filter = ("participants_only", ("contest", admin.RelatedOnlyFieldListFilter))
     readonly_fields = ("created", "updated", "revisions")
     search_fields = ("title", "text")
 

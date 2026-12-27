@@ -135,6 +135,43 @@ class StorageTests(StorageMixin, SimpleTestCase):
 
 
 class RevisionTests(StorageMixin, TestCase):
+    def test_live_progress_publishes_validated_counts_only(self):
+        task = Problem.objects.create(
+            code="progress", title="Progress", difficulty="Dễ", topic=Topic.objects.create(name="Math"),
+            source="Synthetic", statement="Square", input_format="n", output_format="n*n",
+            status="public", tests=[sample(), hidden()],
+        )
+        sub = Submission.objects.create(
+            user=User.objects.create_user(username="student"), problem=task, token=uuid4(),
+            created=timezone.now(), source="private code", language="PY3", manifest=snapshot(task, False, ""),
+        )
+        Run.objects.create(submission=sub)
+        run = bridge.claim()
+
+        def events():
+            yield {"name": "submission-acknowledged", "submission-id": run.pk}
+            yield {"name": "grading-begin", "pretested": False, "submission-id": run.pk}
+            for position in (1, 2):
+                yield {"name": "test-case-status", "submission-id": run.pk, "cases": [{
+                    "position": position, "status": 0, "time": 0.1, "memory": 128,
+                    "points": 5, "total-points": 5, "output": "secret",
+                }]}
+                row = self.client.get("/api/submissions/?verdict=G").json()["items"][0]
+                self.assertEqual(row["progress"], {"state": "G", "completed": position, "total": 2})
+                detail = self.client.get(f"/api/submissions/{sub.pk}/").json()
+                self.assertEqual(detail["progress"], row["progress"])
+                self.assertEqual(detail["cases"], [])
+                self.assertNotIn("secret", str(detail))
+            yield {"name": "grading-end", "submission-id": run.pk}
+
+        with patch.object(bridge, "receive_packet", side_effect=events()):
+            outcome = bridge.execute(Mock(), run)
+        bridge.finish(run.pk, run.worker, outcome)
+        self.assertEqual(self.client.get("/api/submissions/?verdict=G").json()["items"], [])
+        done = self.client.get("/api/submissions/").json()["items"][0]
+        self.assertIsNone(done["progress"])
+        self.assertEqual(done["verdict"], "AC")
+
     def test_long_attempt_lease_heartbeat_and_grading_state(self):
         task = Problem.objects.create(
             code="long", title="Long", difficulty="Dễ", topic=Topic.objects.create(name="Math"),

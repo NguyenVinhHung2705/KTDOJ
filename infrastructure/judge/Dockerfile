@@ -9,13 +9,17 @@ COPY setup.py pyproject.toml README.md ./
 COPY dmoj/ dmoj/
 RUN DMOJ_PARALLEL=2 python setup.py build_ext --inplace \
     && python -c "from dmoj.cptbox import _cptbox; from dmoj.checkers import _checker"
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-17-jdk-headless rustc fp-compiler fp-units-fcl \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=fixtures RUST.py ./dmoj/executors/RUST.py
 FROM built AS worker
 ENV PYTHONPATH=/opt/judge HOME=/tmp
 RUN mkdir /exchange /testdata && chown 10001:10001 /exchange /testdata
 USER 10001:10001
 WORKDIR /runner
 COPY --from=bridge *.py ./judge_bridge/
-COPY --from=fixtures worker.py ./
+COPY --from=fixtures worker.py language_checks.py check_submissions.py ./
 CMD ["python", "worker.py"]
 
 FROM built AS smoke
