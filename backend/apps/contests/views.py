@@ -146,8 +146,14 @@ def history(request):
     now = timezone.now()
     qs = personal_entries(request.user).order_by("-started", "-pk")
     kind = request.GET.get("kind")
-    if kind in ("official", "virtual", "team"):
-        qs = qs.filter(team__isnull=False) if kind == "team" else qs.filter(virtual=kind == "virtual")
+    if kind == "official":
+        qs = qs.filter(virtual=False, contest__owner__isnull=True)
+    elif kind == "private":
+        qs = qs.filter(contest__owner__isnull=False)
+    elif kind == "virtual":
+        qs = qs.filter(virtual=True)
+    elif kind == "team":
+        qs = qs.filter(team__isnull=False)
     if request.GET.get("q"):
         query = request.GET["q"][:180]
         qs = qs.filter(Q(name__icontains=query) | Q(contest__title__icontains=query))
@@ -165,6 +171,7 @@ def history(request):
         row = next((r for r in board["rows"] if r["entry_id"] == entry.pk), None)
         items.append({
             **entry_info(entry), "contest": contest.pk, "title": contest.title, "format": contest.format,
+            "private": bool(contest.owner_id),
             "frozen": board.get("frozen", contest.frozen(now)), "cancelled": bool(contest.cancellation_reason),
             "rank": row["rank"] if row else None, "points": row["points"] if row else None,
             "final": not contest.cancellation_reason and not board["pending"] and (

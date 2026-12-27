@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { api, useApi, go, dateTime, type PageProps } from '../api/client'
 import { PrivatePage, RoomControls, timeVN, type Controls } from './PrivateContest'
+import { normal } from './Catalog'
 import './Contests.css'
 
 type Status = 'upcoming' | 'live' | 'ended' | 'cancelled'
@@ -20,6 +21,7 @@ type Entry = {
   start: string; end: string; team: number | null; roster: string[]
 }
 type HistoryEntry = Entry & {
+  private: boolean
   title: string; contest: number; format: string; rank: number | null; points: number | null
   cancelled: boolean; frozen: boolean; final: boolean; version: string
 }
@@ -109,12 +111,14 @@ function ScheduleList() {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
   const [format, setFormat] = useState('')
+  const [mode, setMode] = useState('')
   const [day, setDay] = useState('')
   const { data, error } = useApi<{ items: (Schedule & { registered: number })[] }>('contests', 30000)
   const order = { live: 0, upcoming: 1, ended: 2, cancelled: 3 }
   const items = data?.items.filter(c => (!status || c.status === status) && (!format || c.format === format)
+    && (!mode || (mode === 'virtual' ? c.virtual : mode === 'team' ? c.team : !c.team))
     && (!day || (Date.parse(c.end) > Date.parse(day + 'T00:00') && Date.parse(c.start) <= Date.parse(day + 'T23:59:59')))
-    && c.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+    && normal(c.title).includes(normal(query.trim())))
     .sort((a, b) => order[a.status] - order[b.status] || seconds(a.start, b.start) * (a.status === 'ended' ? 1 : -1))
 
   return <>
@@ -127,7 +131,7 @@ function ScheduleList() {
         <a className="btn primary" href="#/contests/new"><Plus />Tạo cuộc thi</a>
       </div>
     </div>
-    <div className="card ct-filters">
+    <div className="card ct-filters ct-schedule-filters">
       <label className="ct-search"><Search /><input type="search" aria-label="Tên cuộc thi" placeholder="Tìm cuộc thi" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <select aria-label="Trạng thái" value={status} onChange={e => setStatus(e.target.value)}>
         <option value="">Mọi trạng thái</option>
@@ -136,10 +140,14 @@ function ScheduleList() {
       <select aria-label="Thể thức" value={format} onChange={e => setFormat(e.target.value)}>
         <option value="">Mọi thể thức</option>{['ICPC', 'IOI', 'VNOJ'].map(k => <option key={k}>{k}</option>)}
       </select>
+      <select aria-label="Hình thức thi" value={mode} onChange={e => setMode(e.target.value)}>
+        <option value="">Mọi hình thức</option><option value="individual">Cá nhân</option>
+        <option value="team">Theo đội</option><option value="virtual">Có thể thi ảo</option>
+      </select>
       <input type="date" aria-label="Ngày thi" value={day} onChange={e => setDay(e.target.value)} />
-      {(query||format||status||day)&&<div className="row between ct-reset">
+      {(query||format||status||day||mode)&&<div className="row between ct-reset">
         <small role="status">{items?.length??0} cuộc thi</small>
-        <button className="link" onClick={()=>{setQuery('');setStatus('');setFormat('');setDay('')}}>Xóa bộ lọc</button>
+        <button className="link" onClick={()=>{setQuery('');setStatus('');setFormat('');setDay('');setMode('')}}>Xóa bộ lọc</button>
       </div>}
     </div>
     {!items ? <Loading error={error} /> : !items.length ? <div className="card empty">Chưa có cuộc thi phù hợp.</div> :
@@ -179,7 +187,7 @@ function PersonalHistory() {
       <label className="field">Cuộc thi hoặc đội<input type="search" value={filters.q} onChange={e => change('q', e.target.value)} /></label>
       <label className="field">Hình thức<select value={filters.kind} onChange={e => change('kind', e.target.value)}>
         <option value="">Tất cả</option><option value="official">Chính thức</option>
-        <option value="team">Theo đội</option><option value="virtual">Thi ảo</option>
+        <option value="team">Theo đội</option><option value="virtual">Thi ảo</option><option value="private">Phòng riêng</option>
       </select></label>
       <label className="field">Từ ngày<input type="date" value={filters.from} onChange={e => change('from', e.target.value)} /></label>
       <label className="field">Đến ngày<input type="date" value={filters.to} onChange={e => change('to', e.target.value)} /></label>
@@ -189,7 +197,7 @@ function PersonalHistory() {
         {data.items.map(e => <div key={e.id} className="ct-line">
           <div>
             <a className="ct-link" href={'#/contests/' + e.contest + (e.virtual ? '/virtual' : '')}>{e.title}</a>
-            <p>{e.format} · {e.virtual ? 'Thi ảo' : e.team ? e.name : 'Chính thức'} · {dateTime(e.start)}</p>
+            <p>{e.format} · {e.virtual ? 'Thi ảo' : e.private ? 'Phòng riêng' : e.team ? e.name : 'Chính thức'} · {dateTime(e.start)}</p>
             {e.team && <small>Đội hình · {e.roster.join(', ')}</small>}
           </div>
           <div>
@@ -229,7 +237,7 @@ function Rules({ c }: { c: Details }) {
   const method = c.format === 'ICPC'
     ? 'Mỗi bài AC được 1 điểm. Phá hòa theo tổng phút tròn từng bài cộng phạt, sau đó xét mốc giải cuối.'
     : c.format === 'IOI'
-      ? 'Lấy điểm thấp nhất trong mỗi nhóm test, rồi cộng mức tốt nhất của từng nhóm qua các lượt. Test độc lập là một nhóm. Quy đổi theo tỉ lệ trên tổng trọng số. ' +
+      ? 'Với bài có điểm thành phần, lấy điểm thấp nhất trong mỗi nhóm test, rồi cộng mức tốt nhất của từng nhóm qua các lượt. Test độc lập là một nhóm. Quy đổi theo tỉ lệ trên tổng trọng số. ' +
         (c.ioi_time ? 'Bằng điểm xét tổng thời gian.' : 'Bằng điểm thì đồng hạng.')
       : 'Lấy điểm tốt nhất từng bài. Phá hòa theo ' + (c.lso ? 'mốc đạt điểm cuối (LSO)' : 'tổng thời gian') +
         ' cộng phạt, sau đó xét mốc đạt điểm cuối.'
@@ -237,6 +245,7 @@ function Rules({ c }: { c: Details }) {
     <summary>Điều lệ · {c.format}</summary>
     <p className="ct-text">{c.rules}</p>
     <p>{method} {c.format !== 'ICPC' && 'Điểm làm tròn 3 chữ số thập phân, thời gian tính bằng giây.'}</p>
+    {c.format !== 'ICPC' && c.tasks.some(task=>!task.partial) && <p>Bài yêu cầu đúng toàn bộ chỉ có điểm khi một lần nộp vượt qua tất cả các test.</p>}
     {c.format !== 'IOI' && <p>Phạt {c.penalty} phút mỗi lượt trước khi đạt điểm tốt nhất với bài có điểm. Bỏ qua CE, IE và lượt chưa có kết luận.</p>}
     <p>{c.limit ? 'Tối đa ' + c.limit + ' lần nộp mỗi bài.' : 'Không giới hạn số lượt nộp mỗi bài.'} Chỉ nhận bài từ lúc bắt đầu đến trước lúc kết thúc. Lượt bị hủy, lỗi hệ thống hoặc có test bỏ qua cần xử lý trước khi chốt.</p>
     <p>Hạn đăng ký {showTime(c.closes)} · {c.auto_accept ? 'Tự động chấp nhận.' : 'Cần ban tổ chức duyệt.'} {c.team && 'Đội 2–3 người, chốt đội hình khi bắt đầu. Mỗi người chỉ được thi cho một đội.'}</p>
@@ -441,7 +450,7 @@ function ContestDetail(props: PageProps) {
               <div className="row">
                 <span className="ct-letter">{taskLetter(i)}</span>
                 <div><strong>{task.title || 'Bài chưa mở'}</strong>
-                  <p className="muted">{mine && mine.cells[i] ? mine.cells[i].points + ' / ' : ''}{task.maximum} điểm{task.partial && ' · Có điểm phần'}</p>
+                  <p className="muted">{mine && mine.cells[i] ? mine.cells[i].points + ' / ' : ''}{task.maximum} điểm{c.format!=='ICPC' && (task.partial?' · Có điểm thành phần':' · Đúng toàn bộ')}</p>
                 </div>
               </div>
               {task.code && (playing || !!c.controls || (c.status === 'ended' && (!c.practice || seconds(c.now, c.practice.end) <= 0))) && !error &&

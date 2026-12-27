@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Exists, F, OuterRef, Prefetch, Q
 from django.utils import timezone
 
+from apps.submissions.grading import scaled_points
 from apps.submissions.models import Run, Submission
 
 from .models import Entry
@@ -57,11 +58,12 @@ def score_cell(contest, problem, submissions, start, *, replay=False):
                 or any(case.get("verdict") == "SC" for case in run.cases)):
             pending = True
             continue
-        if not isinstance(submission.scale, (float, int)) or submission.scale <= 0:
+        if type(submission.scale) not in (float, int) or not isfinite(submission.scale) or submission.scale <= 0:
             pending = True
             continue
-        if contest.format == "ICPC":
-            value = int(run.verdict == "AC" and run.points == submission.scale)
+        if contest.format == "ICPC" or not (contest.partial and submission.partial_allowed):
+            # With partial credit off each attempt must solve the whole task on its own.
+            value = maximum if run.verdict == "AC" and run.points == submission.scale else 0
         elif contest.format == "IOI":
             try:
                 raw, weights = group_scores(run.cases)
@@ -74,14 +76,12 @@ def score_cell(contest, problem, submissions, start, *, replay=False):
             maxima = weights
             for key, points in raw.items():
                 groups[key] = max(groups.get(key, 0), points)
-            value = round(sum(groups.values()) * maximum / sum(maxima.values()), 3)
+            value = scaled_points(sum(groups.values()), sum(maxima.values()), maximum)
         else:
             if run.points is None or not 0 <= run.points <= submission.scale:
                 pending = True
                 continue
-            value = round(run.points * maximum / submission.scale, 3)
-        if value < maximum and not (contest.partial and submission.partial_allowed):
-            value = 0
+            value = scaled_points(run.points, submission.scale, maximum)
         if value > best:
             best = value
             elapsed = (submission.created - start).total_seconds()
@@ -170,7 +170,8 @@ def standings(contest, now=None, *, virtual=None, problems=None, replay=False):
         scale=F("manifest__maximum"), partial_allowed=F("manifest__partial"),
     )
     fields = ("entry_id", "user_id", "problem_id", "created")
-    historical = replay and not virtual and now < contest.end
+    # A frozen live board must show the same published runs as a replay at the cutoff.
+    historical = not virtual and (contest.frozen(now) or (replay and now < contest.end))
     if historical:
         # Freeze is exclusive for both submissions and completed runs.
         cutoff = contest.freeze - timedelta(microseconds=1) if contest.frozen(now) else now
@@ -199,11 +200,6 @@ def standings(contest, now=None, *, virtual=None, problems=None, replay=False):
             s.current = next((run for run in s.past_runs
                               if not any(case.get("verdict") == "SC" for case in run.cases)), None)
             del s.past_runs
-        elif not virtual and contest.frozen(now):
-            # A pre-freeze receipt may still be waiting for its first result.
-            if s.current and s.current.finished and s.current.finished >= contest.freeze:
-                s.current = None
-            s.in_flight = False
         grouped[s.entry_id, s.problem_id].append(s)
         version.update(f"{s.pk}/{s.current_id}/{int(s.in_flight)};".encode())
 

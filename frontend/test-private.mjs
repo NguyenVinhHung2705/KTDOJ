@@ -7,7 +7,7 @@ const host = { id: 7, username: 'host', permissions: [] }
 const player = { id: 9, username: 'player', permissions: [] }
 const items = [
   { id: 1, code: 'sum', title: 'Tổng các số', topic: 'Số học', difficulty: 'Dễ', status: '' },
-  { id: 2, code: 'graph', title: 'Đường đi ngắn nhất', topic: 'Đồ thị', difficulty: 'Khó', status: 'solved' },
+  { id: 2, code: 'graph', title: 'Đường đi ngắn nhất', topic: 'Đồ thị', difficulty: 'Khó', status: 'solved', points: 80, scoring: 'subtasks' },
 ]
 const start = '2032-06-10T18:30:00+07:00'
 const end = '2032-06-10T20:30:00+07:00'
@@ -70,6 +70,9 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Thêm bài' }).click()
   const search = page.getByLabel('Tên hoặc mã bài')
+  await search.fill('do thi')
+  assert.equal(await page.locator('.pc-choice').count(),1)
+  assert.match(await page.locator('.pc-choice').innerText(),/Đường đi ngắn nhất/)
   await search.fill('tong')
   const choices = page.locator('.pc-choice input')
   await choices.check()
@@ -86,6 +89,7 @@ try {
   await page.getByRole('link', { name: 'Tiếp tục soạn' }).click()
   assert.equal(await page.getByLabel('Giờ Việt Nam').inputValue(), start.slice(0, 16))
   assert.match(await page.locator('.pc-order').first().innerText(), /Đường đi ngắn nhất/)
+  assert.match(await page.locator('.pc-order').first().innerText(), /80 điểm · Theo subtask/)
   await page.getByRole('button', { name: 'Tạo cuộc thi' }).click()
   const invite = page.getByLabel('Liên kết mời')
   assert.equal(await invite.inputValue(), link())

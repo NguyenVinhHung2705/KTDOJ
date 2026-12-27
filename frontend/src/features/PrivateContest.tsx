@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, GripVertical, LockKeyhole, Plus, RefreshCw, X } from 'lucide-react'
 import { api, go, useApi, type PageProps } from '../api/client'
-import { Level } from './Catalog'
+import { Level, normal as normalize, scoringLabels, topicOptions, type CatalogItem } from './Catalog'
 import './PrivateContest.css'
 
-type Problem = { id:number; code:string; title:string; difficulty:string; topic:string; status:string }
+type Problem = Pick<CatalogItem,'code'|'title'|'difficulty'|'topic'|'status'|'points'|'scoring'> & {id:number}
 type Config = {
   id?:number; published:boolean; title:string; rules:string; format:string; duration:number
   start:string|null; freeze_minutes:number; problem_ids:number[]; participate:boolean
@@ -21,7 +21,6 @@ const initial:Config = { published:false, title:'', rules:'', format:'ICPC', dur
 export const timeVN = (value:string) => new Date(value).toLocaleString('vi-VN',
   { timeZone:'Asia/Ho_Chi_Minh', dateStyle:'short', timeStyle:'short' })
 const inputTime = (ms:number) => new Date(ms + 7*3600000).toISOString().slice(0,16)
-const normalize = (s:string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d')
 const back = <a className="btn" href="#/contests">Lịch thi</a>
 
 export function RoomControls({id,controls,upcoming,ownEntry,reload}:{
@@ -160,15 +159,15 @@ function ProblemPicker({ items, selected, close, apply }:{
   useEffect(()=>{ref.current?.showModal()},[])
   const query = normalize(q.trim())
   const visible = items.filter(p=>(!level||p.difficulty===level)&&(!topic||p.topic===topic)
-    &&(!status||(p.status||'new')===status)&&normalize(p.code+' '+p.title).includes(query))
+    &&(!status||(p.status||'new')===status)&&normalize(p.code+' '+p.title+' '+p.topic).includes(query))
   return <dialog className="pc-picker" ref={ref} aria-label="Chọn bài từ kho đề" onCancel={close}>
     <div className="stack">
       <div className="row between"><h2>Chọn bài từ kho đề</h2>
         <button className="icon" aria-label="Đóng" onClick={close}><X/></button></div>
       <div className="ct-filters">
-        <input type="search" placeholder="Tên hoặc mã bài" aria-label="Tên hoặc mã bài" value={q} onChange={e=>search(e.target.value)}/>
+        <input type="search" placeholder="Tên, mã bài hoặc chủ đề" aria-label="Tên hoặc mã bài" value={q} onChange={e=>search(e.target.value)}/>
         <select aria-label="Chủ đề" value={topic} onChange={e=>setTopic(e.target.value)}>
-          <option value="">Mọi chủ đề</option>{[...new Set(items.map(p=>p.topic))].sort().map(t=><option key={t}>{t}</option>)}
+          <option value="">Mọi chủ đề</option>{topicOptions(items)}
         </select>
         <select aria-label="Độ khó" value={level} onChange={e=>setLevel(e.target.value)}>
           <option value="">Mọi độ khó</option>{['Dễ','Trung bình','Khó'].map(l=><option key={l}>{l}</option>)}
@@ -275,7 +274,8 @@ function Editor({items,value}:{items:Problem[];value:Config}) {
               onDrop={e=>{e.preventDefault();if(moving.current!==null)move(moving.current,i)}}>
               <GripVertical/><span className="ct-letter">{letter}</span>
               <div>{p?<><a href={'#/problem/'+p.code} target="_blank" rel="noreferrer" className="ct-link">{p.title}</a>
-                <small>{p.code} · {p.difficulty}</small></>:<span className="error">Bài không còn công khai</span>}</div>
+                <small>{p.code} · {p.topic} · {p.difficulty}{form.format==='ICPC'?' · 1 điểm':p.points&&
+                  <> · {p.points} điểm{p.scoring&&' · '+scoringLabels[p.scoring]}</>}</small></>:<span className="error">Bài không còn công khai</span>}</div>
               <div className="pc-actions">
                 <button className="icon" type="button" disabled={i===0} aria-label={'Đưa bài '+letter+' lên'} onClick={()=>move(i,i-1)}><ArrowUp/></button>
                 <button className="icon" type="button" disabled={i===ids.length-1} aria-label={'Đưa bài '+letter+' xuống'} onClick={()=>move(i,i+1)}><ArrowDown/></button>

@@ -50,6 +50,13 @@ def snapshot(problem, preview, stdin, *, review=False):
     return data
 
 
+def scaled_points(earned, total, maximum):
+    """Keep the last thousandth for a complete solution, even on a small scale."""
+    if earned == total:
+        return maximum
+    return min(round(earned * maximum / total, 3), round(maximum - 0.001, 3))
+
+
 def score(attempt, manifest, preview):
     summary = attempt.summary()
     cases = []
@@ -76,7 +83,7 @@ def score(attempt, manifest, preview):
             total = sum(max(x[1] for x in group) for group in groups.values())
             if not total or not 0 <= points <= total:
                 raise ProtocolError("Invalid total")
-            summary["points"] = round(points * manifest["maximum"] / total, 3) if (
+            summary["points"] = scaled_points(points, total, manifest["maximum"]) if (
                 points == total or manifest["partial"]) else 0
             if manifest.get("subtasks") and 0 < points < total:
                 summary["verdict"] = "PAC"

@@ -10,6 +10,7 @@ try {
   let user={id:1,username:'demo',permissions:[]}
   const items=Array.from({length:18},(_,i)=>({
     code:i===17?'aplusb':'p'+i,title:'Bài '+i,points:10,topic:'Mảng',difficulty:'Dễ',
+    scoring:i===1?'subtasks':i===2?'full':'partial',
     status:i===0?'solved':i===1?'tried':'',hasSolution:i!==2,total:20,ac:18-i,lists:[],
   }))
   await page.route('**/api/session/',r=>r.fulfill({json:{user}}))
@@ -20,6 +21,10 @@ try {
   const names=page.locator('.problem-name')
   assert.equal(await names.first().innerText(),'Bài 1')
   await page.getByRole('button',{name:'Bộ lọc nâng cao'}).click()
+  await page.getByLabel('Chủ đề',{exact:true}).locator('option').getByText('Mảng (18)').waitFor({state:'attached'})
+  await page.getByLabel('Cách chấm điểm').selectOption('subtasks')
+  assert.deepEqual(await names.allTextContents(),['Bài 1'])
+  await page.getByRole('button',{name:'Bỏ lọc Theo subtask'}).click()
   await page.getByLabel('Có lời giải').check()
   await page.getByLabel('Ẩn cột chủ đề').check()
   assert.equal(await page.locator('.pick-meta span').count(),2)

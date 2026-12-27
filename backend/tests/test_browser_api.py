@@ -37,6 +37,18 @@ class BrowserApiTests(TestCase):
     def post(self, route, **payload):
         return self.client.post(f"/api/{route}/", payload, content_type="application/json")
 
+    def test_catalog_scoring_is_public_but_test_groups_are_not(self):
+        for mode in ("partial", "full", "subtasks"):
+            self.task.partial = mode != "full"
+            self.task.subtasks = mode == "subtasks"
+            if self.task.subtasks:
+                self.task.tests[-1].update(batch="hidden-group", weight=self.task.points)
+            self.task.save()
+            row = Client().get("/api/problems/").json()["items"][0]
+            self.assertEqual((row["scoring"], row["topic"]), (mode, self.topic.name))
+            self.assertNotIn("tests", row)
+            self.assertNotIn("hidden-group", str(row))
+
     def test_live_problem_count_deduplicates_tabs_and_expires(self):
         route = "problems/sum/presence"
         path = "/api/"+route+"/"

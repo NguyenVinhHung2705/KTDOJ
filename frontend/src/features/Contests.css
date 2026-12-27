@@ -12,6 +12,16 @@
 .ct-root .ct-link:hover, .ct-summary h2 a:hover { text-decoration: underline; }
 .ct-root .ct-spread { justify-content: space-between; }
 .ct-filters { display: grid; grid-template-columns: minmax(160px, 1fr) repeat(3, minmax(145px, .48fr)); gap: 12px; }
+@media(min-width:921px) {
+  .ct-schedule-filters { grid-template-columns:minmax(170px,1fr) repeat(3,minmax(140px,.5fr)) minmax(155px,.6fr); }
+}
+@media(max-width:920px) {
+  .ct-schedule-filters .ct-search {grid-column:1/-1}
+  .ct-root .ct-filters.ct-schedule-filters input[type=date] {grid-column:auto;min-width:0}
+}
+@media(max-width:370px) {
+  .ct-root .ct-schedule-filters input[type=date] {padding-inline:4px;font-size:12px}
+}
 .ct-search { position: relative; display: flex; align-items: center; }
 .ct-search svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
 .ct-search input { width: 100%; padding-left: 38px; }

@@ -48,6 +48,14 @@ class PrivateContestTests(TestCase):
         self.token = self.room.invite_code
         return result
 
+    def test_history_separates_invitation_rooms_from_official_contests(self):
+        self.create(participate=True)
+        private = self.client.get(self.base + "history/", {"kind": "private"}).json()["items"]
+        self.assertEqual([item["contest"] for item in private], [self.room.pk])
+        self.assertTrue(private[0]["private"])
+        official = self.client.get(self.base + "history/", {"kind": "official"}).json()["items"]
+        self.assertEqual(official, [])
+
     def test_drafts_validation_and_editing(self):
         self.client.logout()
         self.send("private/", 403, **self.payload)

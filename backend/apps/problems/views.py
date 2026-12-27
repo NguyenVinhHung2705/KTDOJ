@@ -71,10 +71,13 @@ def catalog(request):
             saved.setdefault(pid, []).append(label)
     rows = []
     public = Problem.objects.filter(status="public").select_related("topic")
-    for p in public.annotate(has_solution=~Q(solution="")).defer("tests", "solution").order_by("id"):
+    for p in public.annotate(has_solution=~Q(solution="")).only(
+        "code", "title", "topic__name", "difficulty", "points", "version", "partial", "subtasks",
+    ).order_by("id"):
         stats = counts.get(p.id, {})
         rows.append({**info(p), "total":stats.get("total",0), "ac":stats.get("ac",0),
-                     "hasSolution":p.has_solution, "status":mine.get(p.id,""), "lists":saved.get(p.id,[])})
+                     "hasSolution":p.has_solution, "status":mine.get(p.id,""), "lists":saved.get(p.id,[]),
+                     "scoring": "subtasks" if p.subtasks else "partial" if p.partial else "full"})
     labels = Collection.objects.filter(user_id=user.pk).order_by("label").values_list("label", flat=True)
     return {"items": rows, "languages": active_languages(), "labels": list(labels)}
 

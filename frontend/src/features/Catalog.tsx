@@ -4,7 +4,8 @@ import { SlidersHorizontal, Bookmark, Search, Shuffle, CheckCircle2, CircleDashe
 import './Catalog.css'
 import { api, go, useApi, type PageProps } from '../api/client'
 
-export type CatalogItem = { code:string; title:string; points:number; topic:string; difficulty:string; status:string; hasSolution:boolean; total:number; ac:number; lists:string[] }
+export const scoringLabels={subtasks:'Theo subtask',partial:'Điểm thành phần',full:'Đúng toàn bộ'}
+export type CatalogItem = { code:string; title:string; points:number; topic:string; difficulty:string; scoring?:keyof typeof scoringLabels; status:string; hasSolution:boolean; total:number; ac:number; lists:string[] }
 type Item=CatalogItem
 const levels = ['Dễ','Trung bình','Khó']
 const columns = [
@@ -13,9 +14,15 @@ const columns = [
 type SortKey = typeof columns[number][0]
 type Sort={key:SortKey;descending:boolean}
 type View={userId:number;q:string;topic:string;level:string;status:string;list:string;sort:Sort
-  extended:boolean;min:string;max:string;ac:string;editorial:boolean;blind:boolean;page:number}
+  extended:boolean;min:string;max:string;ac:string;scoring:string;editorial:boolean;blind:boolean;page:number}
 const numeric = (key:SortKey)=>key==='points'||key==='rate'||key==='ac'
-const normal = (s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d')
+export const normal = (s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d')
+export function topicOptions(items:Pick<CatalogItem,'topic'>[]){
+  const counts=new Map<string,number>()
+  for(const {topic} of items)counts.set(topic,(counts.get(topic)??0)+1)
+  return [...counts].sort(([a],[b])=>a.localeCompare(b,'vi')).map(([name,count])=>
+    <option key={name} value={name}>{name} ({count})</option>)
+}
 const ratio = (p:Item)=>p.total ? p.ac/p.total : -1
 export function Level({level}:{level:string}) {
   return <span className={'badge level'+levels.indexOf(level)}>{level}</span>
@@ -95,19 +102,20 @@ export default function Catalog({user,requireLogin}:PageProps) {
     }catch(e){msg((e as Error).message)}
   }
   // Keep private list names out of shared URLs. Only restore this history entry for its original user.
-  const criteria=JSON.stringify([q,topic,level,status,list,sort,min,max,ac,editorial])
+  const [scoring,setScoring]=useState(view?.scoring??'')
+  const criteria=JSON.stringify([q,topic,level,status,list,sort,min,max,ac,scoring,editorial])
   const previous=useRef(criteria)
   useEffect(()=>{
     if(previous.current!==criteria){previous.current=criteria;turn(1)}
   },[criteria])
   useEffect(()=>{
-    const catalog:View={userId,q,topic,level,status,list,sort,extended,min,max,ac,editorial,blind,page}
+    const catalog:View={userId,q,topic,level,status,list,sort,extended,min,max,ac,scoring,editorial,blind,page}
     history.replaceState({...history.state,catalog},'')
-  },[userId,q,topic,level,status,list,sort,extended,min,max,ac,editorial,blind,page])
+  },[userId,q,topic,level,status,list,sort,extended,min,max,ac,scoring,editorial,blind,page])
   const all=data?.items||[]
-  const topics=[...new Set(all.map(p=>p.topic))]
   const labels=[...new Set(['Đã lưu',...(data?.labels||[])])]
   const pool=all.filter(p=>(!topic||p.topic===topic)&&(!level||p.difficulty===level)
+    &&(!scoring||p.scoring===scoring)
     &&(!min||p.points>=Number(min))&&(!max||p.points<=Number(max))
     &&(!ac||ratio(p)*100>=Number(ac))&&(!editorial||p.hasSolution)
     &&(!list||p.lists.includes(list))&&normal(p.title+' '+p.code+' '+p.topic).includes(normal(q.trim())))
@@ -129,11 +137,12 @@ export default function Catalog({user,requireLogin}:PageProps) {
   }
   const pages=Math.max(1,Math.ceil(rows.length/15))
   const currentPage=Math.min(page,pages)
-  const reset=()=>{setMin('');setMax('');setAC('');setEditorial(false);query('');filter('');difficulty('');setStatus('')}
+  const reset=()=>{setMin('');setMax('');setAC('');setScoring('');setEditorial(false);query('');filter('');difficulty('');setStatus('')}
   const conditions:[string,()=>void][]=[]
   if(q.trim())conditions.push(['“'+q.trim()+'”',()=>query('')])
   if(topic)conditions.push([topic,()=>filter('')])
   if(level)conditions.push([level,()=>difficulty('')])
+  if(scoring)conditions.push([scoringLabels[scoring as keyof typeof scoringLabels],()=>setScoring('')])
   if(status)conditions.push([({solved:'Đã giải',tried:'Đã thử',new:'Chưa làm',unsolved:'Chưa giải'} as Record<string,string>)[status],()=>setStatus('')])
   if(min)conditions.push(['Từ '+min+' điểm',()=>setMin('')])
   if(max)conditions.push(['Đến '+max+' điểm',()=>setMax('')])
@@ -161,11 +170,15 @@ export default function Catalog({user,requireLogin}:PageProps) {
           onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&q.trim()&&searchTarget)go('problem/'+encodeURIComponent(searchTarget.code))}}/>
           {!q&&<kbd>/</kbd>}</label>
         <select aria-label="Độ khó" value={level} onChange={e=>difficulty(e.target.value)}><option value="">Độ khó</option>{levels.map(l=><option key={l}>{l}</option>)}</select>
-        <select aria-label="Chủ đề" className="topic-filter" value={topic} onChange={e=>filter(e.target.value)}><option value="">Chủ đề</option>{topics.map(t=><option key={t}>{t}</option>)}</select>
+        <select aria-label="Chủ đề" className="topic-filter" value={topic} onChange={e=>filter(e.target.value)}><option value="">Chủ đề</option>{topicOptions(all)}</select>
         {user&&<select aria-label="Trạng thái" value={status} onChange={e=>setStatus(e.target.value)}><option value="">Trạng thái</option><option value="unsolved">Chưa giải</option><option value="solved">Đã giải</option><option value="tried">Đã thử</option><option value="new">Chưa làm</option></select>}
         <button className="btn" aria-label="Bộ lọc nâng cao" title="Bộ lọc nâng cao" aria-expanded={extended} onClick={()=>toggle(!extended)}><SlidersHorizontal size={16}/><span>Bộ lọc</span></button>
       </div>
       {extended&&<div className="row extra-filters">
+        <select aria-label="Cách chấm điểm" value={scoring} onChange={e=>setScoring(e.target.value)}>
+          <option value="">Mọi cách chấm</option>
+          {Object.entries(scoringLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+        </select>
         <label>Từ điểm<input type="number" min="0" value={min} onChange={e=>setMin(e.target.value)}/></label>
         <label>Đến điểm<input type="number" min="0" value={max} onChange={e=>setMax(e.target.value)}/></label>
         <label>Tỷ lệ đúng tối thiểu (%)<input type="number" min="0" max="100" value={ac} onChange={e=>setAC(e.target.value)}/></label>

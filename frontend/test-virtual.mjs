@@ -36,10 +36,38 @@ try {
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url())
     if (url.pathname === '/api/session/') return route.fulfill({ json: { user: signedIn ? user : null } })
+    if (url.pathname === '/api/contests/') {
+      const base = { start: at(1,0), end: at(1,7200), registered: 2, rated: false }
+      return route.fulfill({ json: { items: [
+        { ...base, id: 42, title: 'Luyện tập mở', status: 'ended', format: 'ICPC', team: false, virtual: true },
+        { ...base, id: 43, title: 'Đội tuyển', status: 'live', format: 'IOI', team: true, virtual: false },
+      ] } })
+    }
+    if (url.pathname === '/api/contests/history/') return route.fulfill({ json: {
+      pages: 1, items: url.searchParams.get('kind')==='private' ? [
+        { ...practice, virtual:false, private:true, contest:45, title:'Phòng bạn bè', format:'VNOJ', points:null }
+      ] : []
+    } })
     if (url.pathname === '/api/contests/42/' && url.searchParams.get('virtual') === '1')
       return route.fulfill({ json: detail() })
     return route.fulfill({ json: {} })
   })
+  await page.goto(origin + '/#/contests')
+  const mode=page.getByLabel('Hình thức thi')
+  const events=page.locator('.ct-event h2')
+  await events.first().waitFor()
+  await mode.selectOption('team')
+  assert.deepEqual(await events.allTextContents(),['Đội tuyển'])
+  await mode.selectOption('virtual')
+  await page.getByLabel('Tên cuộc thi').fill('luyen tap')
+  assert.deepEqual(await events.allTextContents(),['Luyện tập mở'])
+  await page.getByLabel('Thể thức').selectOption('IOI')
+  await page.getByText('Chưa có cuộc thi phù hợp.').waitFor()
+  await page.getByRole('button',{name:'Xóa bộ lọc'}).click()
+  assert.equal(await events.count(),2)
+  await page.getByRole('link',{name:'Lịch sử thi'}).click()
+  await page.getByLabel('Hình thức').selectOption('private')
+  await page.getByText('VNOJ · Phòng riêng',{exact:false}).waitFor()
   await page.goto(origin + '/#/contests/42/virtual')
   await page.getByText('Hạng mô phỏng #2/3', { exact: false }).waitFor()
   await page.getByText('Phát lại đến 00:35:00', { exact: false }).waitFor()

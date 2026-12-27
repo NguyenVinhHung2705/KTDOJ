@@ -178,13 +178,57 @@ class ContestTests(TestCase):
         self.c.lso = True
         self.assertEqual(scoreboard(self.c)[0]["time"], 930)
 
+    def test_ioi_all_or_nothing_does_not_combine_two_incomplete_runs(self):
+        self.c.format = "IOI"
+        self.c.problem_points = 50
+        self.c.partial = False
+        self.c.save()
+        entry = register_entry(self.owner, self.c.pk)
+        for i in (0, 1):
+            cases = [dict(position=j + 1, maximum=50, batch=str(j),
+                          points=50 if i == j else 0, verdict="AC" if i == j else "WA") for j in (0, 1)]
+            self.send(entry, i + 1, "WA", cases=cases, points=50)
+        self.assertEqual(scoreboard(self.c)[0]["points"], 0)
+        self.c.partial = True
+        self.assertEqual(scoreboard(self.c)[0]["points"], 50)
+        Submission.objects.filter(entry=entry).update(manifest={"maximum": 100, "partial": False})
+        self.assertEqual(scoreboard(self.c)[0]["points"], 0)
+        self.send(entry, 5, cases=[dict(case, verdict="AC", points=50) for case in cases])
+        cell = scoreboard(self.c)[0]["cells"][0]
+        self.assertEqual((cell["points"], cell["elapsed"]), (50, 300))
+
+    def test_rounding_must_not_award_a_solve(self):
+        self.c.format = "VNOJ"
+        self.c.problem_points = 1
+        self.c.save()
+        entry = register_entry(self.owner, self.c.pk)
+        self.send(entry, 2, "WA", points=99.99)
+        cell = scoreboard(self.c)[0]["cells"][0]
+        self.assertEqual((cell["points"], cell["solved"], cell["first"]), (0.999, False, False))
+        self.send(entry, 4)
+        cell = scoreboard(self.c)[0]["cells"][0]
+        self.assertEqual((cell["points"], cell["elapsed"], cell["penalty"]), (1, 240, 5))
+
+    def test_freeze_keeps_the_last_published_score_during_rejudge(self):
+        self.c.freeze = self.now - timedelta(hours=1)
+        self.c.save()
+        entry = register_entry(self.owner, self.c.pk)
+        sub = self.historical(entry, 15, finished=20)
+        before = self.client.get(self.path).json()["board"]
+        self.assertEqual(before["rows"][0]["points"], 1)
+        later = Run.objects.create(submission=sub, state="D", verdict="WA", points=0, finished=self.c.freeze)
+        Submission.objects.filter(pk=sub.pk).update(current=later)
+        self.assertEqual(self.client.get(self.path).json()["board"], before)
+        self.c.end = self.now
+        self.assertEqual(scoreboard(self.c)[0]["points"], 0)
+
     def test_freeze_hides_changes_and_restricts_exports(self):
         self.c.freeze = self.now - timedelta(hours=1)
         self.c.save()
         entry = register_entry(self.owner, self.c.pk)
         entry.name = " =SUM(A1)"
         entry.save()
-        self.send(entry, 30)
+        self.historical(entry, 30)
         version = self.client.get(self.path).json()["board"]["version"]
         self.send(entry, 60, task=1)
         self.client.force_login(self.owner)
