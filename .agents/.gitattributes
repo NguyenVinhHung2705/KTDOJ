@@ -1,0 +1,6 @@
+skills/**/*.sh text eol=lf
+skills/**/*.py text eol=lf
+skills/**/*.mjs text eol=lf
+skills/**/*.ttf binary
+skills/**/*.pdf binary
+skills/**/*.gz binary

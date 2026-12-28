@@ -6,6 +6,7 @@ dist/
 .env
 .env.*
 .codex/
+.agents/
 judge-server/
 graphify-out/
 __pycache__/
