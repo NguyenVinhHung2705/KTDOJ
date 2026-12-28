@@ -32,6 +32,9 @@ services:
         DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
       GMAIL_ADDRESS: ${GMAIL_ADDRESS:-}
       GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
+      IMPORT_AI_CONFIGURED: "${IMPORT_AI_KEY:+${IMPORT_AI_URL:+1}}"
+      IMPORT_AI_MODEL: ${IMPORT_AI_MODEL:-}
+      IMPORT_AI_ALLOWED_MODELS: ${IMPORT_AI_ALLOWED_MODELS:-}
       KTDOJ_PUBLIC_URL: ${KTDOJ_PUBLIC_URL:-http://127.0.0.1:${WEB_PORT:-8080}}
     command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_demo && exec gunicorn --no-control-socket --workers 3 --timeout 120 --bind 0.0.0.0:8000 config.wsgi:application"]
     depends_on:
@@ -114,6 +117,7 @@ services:
       IMPORT_AI_URL: ${IMPORT_AI_URL:-}
       IMPORT_AI_KEY: ${IMPORT_AI_KEY:-}
       IMPORT_AI_MODEL: ${IMPORT_AI_MODEL:-}
+      IMPORT_AI_ALLOWED_MODELS: ${IMPORT_AI_ALLOWED_MODELS:-}
     volumes:
       - review_exchange:/exchange
       - testdata:/testdata

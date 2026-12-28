@@ -17,6 +17,26 @@ ICPC = "https://fileserv.icpc.jp/domestic2024/contest/all_ja.html"
 
 
 class SourceTests(unittest.TestCase):
+    def test_public_editorial_rows(self):
+        url = "https://oj.vnoi.info/problems/?has_public_editorial=1&page=2"
+        html = """<table id="problem-table"><tbody>
+        <tr><td class="problem-name"><a href="/problem/nklineup">Line</a></td>
+        <td><a href="/problem/nklineup/editorial"><i class="has-editorial-color fa fa-check-circle"></i></a></td></tr>
+        <tr><td class="problem-name"><a href="/problem/a">A</a></td>
+        <td><a href="/problem/a/editorial"><i class="fa fa-check-circle"></i></a></td></tr>
+        <tr><td class="problem-name"><a href="/problem/b">B</a></td>
+        <td><a href="/problem/c/editorial"><i class="has-editorial-color fa-check-circle"></i></a></td></tr>
+        </tbody></table><div class="pagination"><a href="/problems/?has_public_editorial=1&amp;page=3">3</a></div>"""
+        result = sources.parse(url, html)
+        self.assertEqual(result["links"], [VNOJ])
+        self.assertEqual(result["editorials"][VNOJ], {"title":"Line", "automatic":True})
+        self.assertTrue(result["more"])
+        self.assertEqual(result["page"], 2)
+        with self.assertRaises(ValueError):
+            sources.identify(url + "&other=1")
+        with self.assertRaises(ValueError):
+            sources.parse(url, html.replace("has-editorial-color", "unavailable"))
+
     def test_identify(self):
         for url, provider, key, canonical in [
             (VNOJ + "/", "vnoj", "nklineup", VNOJ),
@@ -77,6 +97,43 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(r["output_format"], "Kết quả")
         self.assertEqual(len(r["tests"]), 2)
         self.assertEqual(r["tests"][0], dict(input="3 4\n1 2", output="7", sample=True, weight=1, origin="sample"))
+
+    def test_vnoj_scoring_cells_and_samples(self):
+        html = r"""<h2>Liên minh</h2><div class=content-description>
+        <p>Đếm liên minh.</p><h4>Input</h4><p>N</p><h4>Output</h4><p>Số cách</p>
+        <h4>Scoring</h4><table><thead><tr><th>Subtask</th><th>Điểm</th><th>Giới hạn</th></tr></thead>
+        <tbody><tr><td>1</td><td>~20~</td><td>~K = 3~</td></tr>
+        <tr><td>2</td><td>~20~</td><td>~K = N~</td></tr>
+        <tr><td>3</td><td>~15~</td><td>~K \le 20~</td></tr>
+        <tr><td>4</td><td>~15~</td><td>~N \le 10^6~</td></tr>
+        <tr><td>5</td><td>~30~</td><td>Không có ràng buộc gì thêm</td></tr></tbody></table>
+        <h4>Sample Input 1</h4><pre>3</pre><h4>Sample Output 1</h4><pre>1</pre>
+        <h4>Notes</h4><p>Chỉ có một liên minh.</p></div>"""
+        result = sources.parse(VNOJ, html)
+        table = result["statement"].split("Scoring\n")[1].split("\nNotes")[0].splitlines()
+        self.assertEqual(len(table), 7)
+        self.assertEqual(table[0], "| Subtask | Điểm | Giới hạn |")
+        self.assertEqual(table[5], r"| 4 | $15$ | $N \le 10^6$ |")
+        self.assertEqual(table[6], "| 5 | $30$ | Không có ràng buộc gì thêm |")
+        self.assertIn("Chỉ có một liên minh.", result["statement"])
+        self.assertEqual(result["output_format"], "Số cách")
+        self.assertEqual(result["tests"][0]["output"], "1")
+
+    def test_vnoj_compact_paragraphs_and_lists_preserve_sample_spacing(self):
+        html = r"""<h2>Tháp Lừa</h2><div class=content-description>
+        <p>Từ phòng ~(i,j)~:</p><ul><li>Đi xuống, hoặc</li><li>Đi sang phải.</li></ul>
+        <p>Đếm số lộ trình.</p>
+        <h4>Input</h4><p>Dòng đầu: ~m,n~</p><p>Dòng sau: khu vực cấm.</p>
+        <h4>Output</h4><p>Đáp án.</p>
+        <h4>Sample Input 1</h4><pre>3 4
+
+2 2 2 3</pre><h4>Sample Output 1</h4><pre>2</pre>
+        <h4>Notes</h4><p>Hai đường đi:</p><ol><li>~a \to b~</li><li>~a \to c~</li></ol></div>"""
+        result = sources.parse(VNOJ, html)
+        self.assertEqual(result["statement"], "Từ phòng $(i,j)$:\nĐi xuống, hoặc\nĐi sang phải.\n"
+                         "Đếm số lộ trình.\nNotes\nHai đường đi:\n$a \\to b$\n$a \\to c$")
+        self.assertEqual(result["input_format"], "Dòng đầu: $m,n$\nDòng sau: khu vực cấm.")
+        self.assertEqual(result["tests"][0]["input"], "3 4\n\n2 2 2 3")
 
     def test_cses(self):
         r = sources.parse(CSES, r"""

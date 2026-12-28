@@ -4,14 +4,19 @@
 .rankings .rank-mine {background:var(--brand-faint);box-shadow:inset 3px 0 var(--brand)}
 .rankings .rank-active {font-weight:700;color:var(--deep)}
 .rankings tr>:first-child {width:84px;text-align:center}
-.rankings td:nth-child(2) a {font-weight:600}
+.rankings td:nth-child(2) a {font-weight:600;color:var(--ink);font-size:var(--body)}
+.rankings td:nth-child(2) a:hover {color:var(--brand)}
+@media(min-width:761px) {
+  .rankings tr>:is(:nth-child(3),:nth-child(4),:nth-child(5)) {text-align:right;width:14%}
+  .rankings tr>:last-child {width:22%}
+}
 .rankings td small {display:block;font-size:12px}
 .rankings td:is(:nth-child(3),:nth-child(4),:nth-child(5)) {white-space:nowrap}
 .rankings td:nth-child(n+3) span {display:none}
 .rank-number {display:inline-grid;place-items:center;border-radius:8px;padding:4px 6px;min-width:34px;font-weight:600}
-.rank-1 {background:#fff1ce;color:#875602}
-.rank-2 {background:#edf1f6;color:#435b70}
-.rank-3 {background:#ffe7d6;color:#934311}
+.rank-1 {background:var(--line);color:light-dark(#875602,color-mix(in srgb,#875602 32%,white))}
+.rank-2 {background:var(--line);color:light-dark(#435b70,color-mix(in srgb,#435b70 32%,white))}
+.rank-3 {background:var(--line);color:light-dark(#934311,color-mix(in srgb,#934311 32%,white))}
 @media(max-width:760px){
   .rankings .tabs {gap:6px 12px;padding-inline:12px}
   .rankings .tabs button {font-size:12px}

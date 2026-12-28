@@ -3,6 +3,33 @@ import { cpp } from '@codemirror/lang-cpp'
 
 const pythonSamples = [
   {
+    name: 'BFS · Hàng đợi', input: '0',
+    code: `adj = [[1,2], [3,4], [4], [], []]
+start = int(input())
+visited = [0,0,0,0,0]
+queue = [start]
+visited[start] = 1
+while len(queue):
+    u = queue.pop(0)
+    print(u)
+    for v in adj[u]:
+        if not visited[v]:
+            visited[v] = 1
+            queue.append(v)`,
+  },
+  {
+    name: 'DFS · Cây và đệ quy', input: '',
+    code: `tree = [[1,2], [3,4], [5], [], [], []]
+visited = [0,0,0,0,0,0]
+def dfs(u):
+    visited[u] = 1
+    print(u)
+    for v in tree[u]:
+        if not visited[v]:
+            dfs(v)
+dfs(0)`,
+  },
+  {
     name: 'Mảng và tham chiếu', input: '8 3 5 1',
     code: `a = numbers()
 b = a
@@ -66,6 +93,124 @@ for i in range(len(a) + 1):
 ]
 
 const cppSamples = [
+  {
+    name: 'Ước chung lớn nhất · Euclid', input: '12 18',
+    code: `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    long long a, b;
+    cin >> a >> b;
+    long long tmp = gcd(a, b);
+    if (tmp == 0) return 0;
+    cout << tmp << " " << (a / tmp) + (b / tmp);
+    return 0;
+}`,
+  },
+  {
+    name: 'BFS · Tìm đường trên lưới', input: '4 5\n..*..\n*...*\n..*..\n.***C',
+    code: `#include <bits/stdc++.h>
+using namespace std;
+
+int bfs(const vector<vector<char>>& a) {
+    int r = a.size(), c = a[0].size();
+    if (a[0][0] == '*') return -1;
+    vector<vector<int>> dist(r, vector<int>(c, -1));
+    queue<pair<int, int>> q;
+    int dx[] = {1, 0, -1, 0};
+    int dy[] = {0, 1, 0, -1};
+    dist[0][0] = 0;
+    q.push({0, 0});
+    while (!q.empty()) {
+        auto [i, j] = q.front();
+        q.pop();
+        if (a[i][j] == 'C') return dist[i][j];
+        for (int k = 0; k < 4; k++) {
+            int x = i + dx[k], y = j + dy[k];
+            if (x < 0 || y < 0 || x >= r || y >= c) continue;
+            if (a[x][y] == '*' || dist[x][y] != -1) continue;
+            dist[x][y] = dist[i][j] + 1;
+            q.push({x, y});
+        }
+    }
+    return -1;
+}
+
+int main() {
+    int r, c;
+    cin >> r >> c;
+    if (r <= 0 || c <= 0) return 0;
+    vector<vector<char>> a(r, vector<char>(c));
+    for (int i = 0; i < r; i++)
+        for (int j = 0; j < c; j++)
+            cin >> a[i][j];
+    cout << bfs(a) << endl;
+}`,
+  },
+  {
+    name: 'Tìm kiếm nhị phân', input: '23',
+    code: `#include <iostream>
+using namespace std;
+int main() {
+    int a[] = {3, 8, 11, 14, 23, 27, 31, 42};
+    int x; cin >> x;
+    int left = 0, right = 7;
+    while (left <= right) {
+        int mid = (left + right) / 2;
+        if (a[mid] == x) {
+            cout << mid;
+            return 0;
+        }
+        if (a[mid] < x) left = mid + 1;
+        else right = mid - 1;
+    }
+    cout << -1;
+}`,
+  },
+  {
+    name: 'Quy hoạch động · Đếm đường đi', input: '',
+    code: `#include <iostream>
+int main() {
+    int dp[4][5] = {0};
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 5; j++) {
+            if (i == 0 || j == 0) dp[i][j] = 1;
+            else dp[i][j] = dp[i-1][j] + dp[i][j-1];
+        }
+    }
+    std::cout << dp[3][4];
+}`,
+  },
+  {
+    name: 'Ngăn xếp và hàng đợi', input: '8 4 7',
+    code: `#include <bits/stdc++.h>
+using namespace std;
+int main() {
+    stack<int> st;
+    queue<int> q;
+    for (int i = 0; i < 3; i++) {
+        int x; cin >> x;
+        st.push(x);
+        q.push(x);
+    }
+    while (!st.empty()) {
+        cout << st.top() << " " << q.front() << endl;
+        st.pop();
+        q.pop();
+    }
+}`,
+  },
+  {
+    name: 'Bitmask · Bật và tắt bit', input: '12',
+    code: `#include <iostream>
+int main() {
+    int n; std::cin >> n;
+    int mask = 1 << 1;
+    n = n | mask;
+    n = n & ~(1 << 2);
+    std::cout << __builtin_popcount(n);
+}`,
+  },
   {
     name: 'Sắp xếp nổi bọt', input: '',
     code: `#include <algorithm>
@@ -180,13 +325,13 @@ export const languages = [
   },
   {
     label: 'C++17', runtime: 'cpp17-mini-1', extensions: [cpp()], examples: cppSamples,
-    input: 'Đọc số nguyên bằng cin, ghi kết quả bằng cout. Các số cách nhau bằng khoảng trắng hoặc xuống dòng.',
-    help: 'int main(), int, long long, mảng một chiều, vector<int>, for (int x : a), size, push_back, pop_back, back, empty, swap, min và max.',
+    input: 'Dùng cin và cout. Với lưới char, nhập số hàng, số cột rồi từng hàng ký tự ASCII, có thể viết liền.',
+    help: 'Hỗ trợ số nguyên an toàn 53 bit, char, vector một hoặc hai chiều, pair, tuple, stack, queue, deque, priority_queue, lambda đệ quy và các thao tác như sort(all(a)). Với BFS, hãy thử lưới nhỏ đến 10×10.',
   },
   {
     label: 'C', runtime: 'c-mini-1', extensions: [cpp()], examples: cSamples,
     input: 'Dùng scanf("%d", &x) để đọc một số nguyên và printf("%d", x) để in kết quả.',
-    help: 'int main(), int, long long, mảng một chiều, hàm nhận mảng, scanf và printf với %d, %lld.',
+    help: 'int main(), int, long long, mảng một hoặc hai chiều, hàm nhận mảng một chiều, scanf và printf với %d, %lld.',
   },
 ]
 

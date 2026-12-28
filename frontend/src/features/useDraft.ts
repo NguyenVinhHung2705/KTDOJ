@@ -1,3 +1,4 @@
+import {ask} from '@/components/Confirm'
 import {useEffect, useRef, useState} from 'react'
 
 import { acceptedFiles, codes, compilers, editorLanguage, languages as definitions, perLanguage, type Compiler, type Language } from './languages'
@@ -84,9 +85,10 @@ export function useDraft(scope:string, languages:Partial<Record<Compiler,string>
     else unsavedInTab.delete(key)
     setDrafts(old=>({...old,[lang]:next}))
   }
-  function change(code:Compiler){
+  async function change(code:Compiler){
     if(loading || code===compiler || !options.includes(code))return
-    if(editorLanguage(code)!==language && current.text!==starters[language] && !window.confirm('Chuyển ngôn ngữ và giữ bản nháp hiện tại?'))return
+    if(editorLanguage(code)!==language && current.text!==starters[language] && !await ask('Chuyển ngôn ngữ và giữ bản nháp hiện tại?'))return
+    if(!alive.current)return
     message('')
     remember(code)
   }
@@ -103,13 +105,16 @@ export function useDraft(scope:string, languages:Partial<Record<Compiler,string>
       if(!alive.current)return
       if(!text.trim() || text.includes('\0'))return message('Tệp rỗng hoặc có ký tự không hợp lệ.')
       if(drafts[lang].text!==starters[lang] && drafts[lang].text!==text &&
-        !window.confirm('Thay bản nháp '+languages[code]+' bằng nội dung tệp?'))return
+        !await ask('Thay bản nháp '+languages[code]+' bằng nội dung tệp?'))return
+      if(!alive.current)return
       remember(code); update(text,code,file.name); message('')
     }catch{message('Không đọc được tệp. Hãy kiểm tra mã hóa UTF-8.')}
     finally{setLoading(false)}
   }
-  function save(){
-    if(read(scope+':'+language)!==current.base && !window.confirm('Ghi đè bản nháp đã lưu ở cửa sổ khác?'))return
+  async function save(){
+    const previous=read(scope+':'+language)
+    if(previous!==current.base && !await ask('Ghi đè bản nháp đã lưu ở cửa sổ khác?'))return
+    if(!alive.current||previous!==read(scope+':'+language))return
     update(current.text,compiler,current.filename,true)
   }
   return {language,compiler,options,change,source:current.text,filename:current.filename,

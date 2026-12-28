@@ -14,6 +14,9 @@ ARITHMETIC = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.m
               ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod}
 COMPARISONS = {ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.Gt: operator.gt,
                ast.GtE: operator.ge, ast.Lt: operator.lt, ast.LtE: operator.le}
+SYMBOLS = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.FloorDiv: "//", ast.Mod: "%",
+           ast.Eq: "==", ast.NotEq: "!=", ast.Gt: ">", ast.GtE: ">=", ast.Lt: "<", ast.LtE: "<=",
+           ast.Is: "is", ast.IsNot: "is not"}
 
 
 @dataclass(frozen=True)
@@ -41,6 +44,15 @@ def encoded_size(item):
     return len(json.dumps(item, ensure_ascii=False, separators=(",", ":")).encode())
 
 
+def same_target(target, expr):
+    """Recognize the two sides of a tuple swap, ignoring Load vs Store context."""
+    if isinstance(target, ast.Name) and isinstance(expr, ast.Name):
+        return target.id == expr.id
+    if isinstance(target, ast.Subscript) and isinstance(expr, ast.Subscript):
+        return ast.dump(target.value) == ast.dump(expr.value) and ast.dump(target.slice) == ast.dump(expr.slice)
+    return False
+
+
 class Machine:
     def __init__(self, stdin):
         self.deadline = time.monotonic() + CAP["milliseconds"] / 1000
@@ -53,9 +65,11 @@ class Machine:
         self.heap = {}
         self.cells = 0
         self.operations = 0
+        self.operation_limit = CAP["operations"]
         self.line = 1
         self.first = True
-        self.accesses = {}
+        # An argument can call another function before its own statement is emitted.
+        self.pending = {}
         self.events = []
         self.states = [self.snapshot()]
         self.size = encoded_size(self.states)
@@ -69,7 +83,7 @@ class Machine:
 
     def tick(self):
         self.operations += 1
-        self.check(self.operations > CAP["operations"], "Đạt giới hạn số phép toán.")
+        self.check(self.operations > self.operation_limit, "Đạt giới hạn số phép toán.")
         self.check(time.monotonic() > self.deadline, "Hết thời gian tạo bản ghi.")
 
     def snapshot(self, result=None):
@@ -77,6 +91,8 @@ class Machine:
         pending, seen = [], set()
 
         def freeze(val):
+            if isinstance(val, tuple):
+                return "(" + ", ".join(map(str, val)) + ")"
             if not isinstance(val, Ref):
                 return val
             if val.id not in seen:
@@ -95,20 +111,43 @@ class Machine:
         return state
 
     def touch(self, ref, index, mode="read"):
-        cells = self.accesses.setdefault(str(ref.id), {})
+        facts = self.pending.setdefault(self.stack[-1].id, {})
+        cells = facts.setdefault("accesses", {}).setdefault(str(ref.id), {})
         index = str(index)
         if cells.get(index) != "write":
             cells[index] = mode
+        if mode == "read":
+            facts.setdefault("reads", {}).setdefault(str(ref.id), {})[index] = True
 
-    def emit(self, kind, label, result=None, frame=None):
+    def operation(self, op, a, b, result):
+        """Record evaluated operands, without evaluating the expression again."""
+        facts = self.pending.setdefault(self.stack[-1].id, {})
+        if op in ("==", "!=", ">", ">=", "<", "<=", "is", "is not"):
+            facts["comparisons"] = facts.get("comparisons", 0) + 1
+        if op == "swap":
+            facts["swaps"] = facts.get("swaps", 0) + 1
+        if all(v is None or type(v) in (bool, int) for v in (a, b, result)):
+            steps = facts.setdefault("operations", [])
+            if len(steps) < 16:
+                steps.append({"op": op, "a": a, "b": b, "value": result})
+            else:
+                facts["truncated"] = True
+        return result
+
+    def count_builtin(self):
+        facts = self.pending.setdefault(self.stack[-1].id, {})
+        facts["builtins"] = facts.get("builtins", 0) + 1
+
+    def emit(self, kind, label, result=None, frame=None, *, condition=None):
         self.tick()
         index = len(self.events)
         self.check(index >= CAP["steps"], f"Đạt giới hạn {CAP['steps']} bước.")
         event = {"before": index, "after": index + 1, "line": self.line,
                  "frame": self.stack[-1].id if frame is None else frame,
                  "kind": kind, "label": label, "first": self.first}
-        if self.accesses:
-            event["accesses"], self.accesses = self.accesses, {}
+        event.update(self.pending.pop(event["frame"], {}))
+        if condition is not None:
+            event["condition"] = bool(condition)
         state = self.snapshot(result)
         self.size += encoded_size(event) + encoded_size(state) + 2
         self.check(self.size > CAP["trace_bytes"], "Bản ghi đã đạt giới hạn dung lượng.")
@@ -161,7 +200,7 @@ class Machine:
         self.integer(b)
         if isinstance(op, (ast.FloorDiv, ast.Mod)) and b == 0:
             self.error("Không thể chia cho 0.")
-        return self.integer(ARITHMETIC[type(op)](a, b))
+        return self.operation(SYMBOLS[type(op)], a, b, self.integer(ARITHMETIC[type(op)](a, b)))
 
     def compare(self, op, a, b):
         if isinstance(op, (ast.Is, ast.IsNot)):
@@ -206,7 +245,7 @@ class Machine:
             a = self.value(node.left)
             for op, expr in zip(node.ops, node.comparators):
                 b = self.value(expr)
-                if not self.compare(op, a, b):
+                if not self.operation(SYMBOLS[type(op)], a, b, self.compare(op, a, b)):
                     return False
                 a = b
             return True
@@ -250,6 +289,8 @@ class Machine:
         return self.integer(int(digits) * (-1 if val.strip().startswith("-") else 1))
 
     def call(self, node):
+        if not isinstance(node.func, ast.Name) or node.func.id not in self.functions:
+            self.count_builtin()
         if is_numbers(node) or is_call(node, "numbers", 0):
             return self.allocate([self.to_int(s) for s in self.read_line().split()])
         fn = node.func
@@ -261,11 +302,13 @@ class Machine:
                 self.reserve(len(items) + 1, 1)
                 self.touch(ref, len(items), "write")
                 items.append(args[0])
+                self.operation("append", ref.id, len(items) - 1, args[0])
                 return None
             if fn.attr == "pop" and len(args) <= 1:
                 pos = self.index(items, args[0] if args else -1)
-                self.touch(ref, pos % len(items), "write")
-                return items.pop(pos)
+                index = pos % len(items)
+                self.touch(ref, index, "write")
+                return self.operation("pop", ref.id, index, items.pop(pos))
             self.error("Dùng append(x), pop() hoặc pop(i).")
         name = fn.id
         args = [self.value(a) for a in node.args]
@@ -372,7 +415,7 @@ class Machine:
                 if not self.truth(self.value(node.test)):
                     break
                 label = "Điều kiện đúng · tiếp tục lặp"
-            self.emit("loop", label)
+            self.emit("loop", label, condition=True)
             try:
                 self.block(node.body)
             except Flow as flow:
@@ -381,7 +424,7 @@ class Machine:
                 if flow.kind != "continue":
                     raise
             self.line, self.first = node.lineno, True
-        self.emit("end", "Kết thúc vòng lặp")
+        self.emit("end", "Kết thúc vòng lặp", condition=False)
         self.block(node.orelse)
 
     def block(self, statements):
@@ -397,6 +440,8 @@ class Machine:
                 target = node.targets[0]
                 if isinstance(target, ast.Tuple):
                     values = [self.value(expr) for expr in node.value.elts]
+                    if len(values) == 2 and all(same_target(t, v) for t, v in zip(target.elts, reversed(node.value.elts))):
+                        self.operation("swap", values[1], values[0], None)
                     for t, val in zip(target.elts, values):
                         self.assign(t, val)
                     label = "Gán đồng thời"
@@ -415,7 +460,7 @@ class Machine:
                     self.emit("expression", "Thực hiện biểu thức")
             elif isinstance(node, ast.If):
                 ok = self.truth(self.value(node.test))
-                self.emit("branch", "Điều kiện đúng" if ok else "Điều kiện sai")
+                self.emit("branch", "Điều kiện đúng" if ok else "Điều kiện sai", condition=ok)
                 self.block(node.body if ok else node.orelse)
             elif isinstance(node, (ast.While, ast.For)):
                 self.loop(node)
@@ -452,7 +497,9 @@ def trace(code, stdin="", runtime=RUNTIME):
             body, lines = parse(code)
             machine.block(body)
         elif runtime in RUNTIMES:
-            declarations, functions, lines = Parser(code, runtime == "cpp17-mini-1").parse()
+            parser = Parser(code, runtime == "cpp17-mini-1")
+            declarations, functions, lines = parser.parse()
+            machine.coordinate_queue = parser.coordinate_queue
             machine.run(declarations, functions)
         else:
             raise TraceError("unsupported", "Ngôn ngữ chưa được hỗ trợ.", 1)
@@ -468,7 +515,9 @@ def trace(code, stdin="", runtime=RUNTIME):
         status = "partial" if error["kind"] == "limit" and machine.events else "error"
     return {
         "id": uuid.uuid4().hex, "schema": SCHEMA, "status": status, "error": error,
-        "manifest": {"runtime": runtime, "limits": CAP,
+        "manifest": {"runtime": runtime, "limits": {**CAP, "operations": machine.operation_limit},
+                     "compact_grid": getattr(machine, "compact_grid", False),
+                     "compact_steps": getattr(machine, "compact_steps", False),
                      "code": hashlib.sha256(code.encode()).hexdigest(),
                      "input": hashlib.sha256(stdin.encode()).hexdigest()},
         "lines": lines, "events": machine.events, "states": machine.states,

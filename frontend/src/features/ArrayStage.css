@@ -7,7 +7,7 @@
   --karr-slot: 50px;
   min-width: 0;
   margin-top: 16px;
-  color: var(--ink, #192c3d);
+  color: var(--ink, light-dark(#192c3d,color-mix(in srgb,#192c3d 32%,white)));
   font-variant-numeric: tabular-nums;
   container-type: inline-size;
 }
@@ -16,7 +16,7 @@
 .karr-modes button, .karr-key, .karr-key span, .karr-tray-head, .karr-tray-head span,
 .karr-tray-row { display: flex; align-items: center; }
 .karr-tools { gap: 6px 10px; flex-wrap: wrap; margin-bottom: 10px; }
-.karr-modes { padding: 3px; background: #eff4f5; border-radius: var(--radius); gap: 2px; }
+.karr-modes { padding: 3px; background: var(--soft); border-radius: var(--radius); gap: 2px; }
 .karr-modes button, .karr-info button, .karr-scroll button {
   font-size: 12px; line-height: 1.4; font-weight: 600; border-radius: var(--radius);
   color: var(--karr-fg); min-height: 31px; padding: 6px 10px; gap: 6px;
@@ -25,12 +25,12 @@
   color: var(--deep); background: var(--brand-soft);
 }
 .karr-modes button[aria-pressed=true] {
-  background: #fff; color: var(--deep); box-shadow: 0 1px 4px #193f4021;
+  background: var(--panel); color: var(--deep); box-shadow: 0 1px 4px #193f4021;
 }
 .karr .karr-modes button svg, .karr .karr-info button svg { height: 15px; width: 15px; }
 .karr-scroll { gap: 4px; }
 .karr-scroll button {
-  display: grid; place-items: center; border: 1px solid #dce6e8; padding: 0; width: 32px;
+  display: grid; place-items: center; border: 1px solid var(--line); padding: 0; width: 32px;
 }
 .karr-scroll button:disabled { opacity: .4; }
 .karr-info {
@@ -88,7 +88,7 @@
 .karr[data-chart=true] .karr-values::before {
   content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--karr-chart) - 8px);
   background: repeating-linear-gradient(to top, #e0ebed 0 1px, transparent 1px 25%);
-  border-top: 1px solid #e0ebed;
+  border-top: 1px solid var(--line);
 }
 .karr-piece {
   position: absolute; top: 0; left: 0; width: calc(100% / var(--karr-count));
@@ -126,14 +126,14 @@
 }
 .karr button.karr-index:focus-visible { outline-offset: -2px; }
 .karr-number {
-  height: var(--karr-index); background: #f5f8f9; color: #495e70;
-  border: 1px solid #e2e9ed; border-radius: var(--radius); font-size: 13px; font-weight: 600;
+  height: var(--karr-index); background: var(--soft); color: light-dark(#495e70,color-mix(in srgb,#495e70 32%,white));
+  border: 1px solid var(--line); border-radius: var(--radius); font-size: 13px; font-weight: 600;
 }
 .karr-index:is([data-state=focus],[data-state=changed]) .karr-number {
-  border-color: var(--edge); color: var(--marker); background: #fff;
+  border-color: var(--edge); color: var(--marker); background: var(--panel);
 }
 .karr-index:hover .karr-number, .karr-index[aria-pressed=true] .karr-number {
-  color: #fff; background: #343749; border-color: #343749;
+  color: #ffffff; background: #343749; border-color: #343749;
 }
 .karr-index[aria-pressed=true]::after {
   content: ''; position: absolute; width: min(calc(100% - 2px), 68px);
@@ -147,16 +147,16 @@
   max-width: 100%;
 }
 .karr-index:is([data-state=focus],[data-state=changed]) .karr-pointer {
-  color: #fff; background: var(--marker);
+  color: #ffffff; background: var(--marker);
 }
 .karr-index:is([data-state=focus],[data-state=changed]) .karr-pointer::before {
   content: ''; position: absolute; bottom: 100%; border: 4px solid transparent;
   border-bottom-color: var(--marker);
 }
 .karr .karr-index .karr-pointer svg { width: 14px; height: 14px; stroke-width: 2.8; }
-.karr-index[data-state=fixed] .karr-pointer { background: #dbf5ee; border-radius: 50%; }
+.karr-index[data-state=fixed] .karr-pointer { background: var(--line); border-radius: 50%; }
 .karr-tray {
-  padding: 10px 12px; margin-top: 10px; background: #f5f9fa; border-radius: var(--radius);
+  padding: 10px 12px; margin-top: 10px; background: var(--soft); border-radius: var(--radius);
   color: var(--karr-fg); font-size: 12px;
 }
 .karr-tray-head { gap: 8px; justify-content: space-between; flex-wrap: wrap; font-weight: 600; }
@@ -168,11 +168,11 @@
   display: flex; align-items: center; min-height: 31px;
 }
 .karr-tray-row b {
-  display: grid; place-items: center; width: 32px; height: 31px; background: white;
-  border: 1px solid #d3e0e3; border-radius: var(--radius); color: #343749; font-size: 14px;
+  display: grid; place-items: center; width: 32px; height: 31px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius); color: light-dark(#343749,color-mix(in srgb,#343749 32%,white)); font-size: 14px;
   animation: karr-push .22s ease-out;
 }
-.karr-tray-row b:last-of-type { background: var(--deep); color: white; border-color: var(--deep); }
+.karr-tray-row b:last-of-type { background: var(--solid-hover); color: #ffffff; border-color: var(--deep); }
 @keyframes karr-push { from { opacity: .3; transform: translateX(-10px); } }
 .karr-key {
   justify-content: center; flex-wrap: wrap; gap: 7px 17px; margin-top: 12px;

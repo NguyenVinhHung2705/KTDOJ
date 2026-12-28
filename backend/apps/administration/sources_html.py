@@ -79,6 +79,26 @@ def _pre(node):
     return text.replace("\r\n", "\n").replace("\r", "\n").removeprefix("\n").removesuffix("\n")
 
 
+def _scoring_table(node):
+    """Keep scoring cells editable as Markdown, never copy source HTML."""
+    if node.find(["pre", "table"]):
+        return
+    rows = []
+    for tr in node.find_all("tr"):
+        cells = [_math(" ".join(cell.get_text().split())) for cell in
+                 tr.find_all(["th", "td"], recursive=False)]
+        if not rows:
+            labels = {cell.casefold() for cell in cells}
+            if len(cells) < 2 or not labels.intersection({"subtask", "subtasks", "nhóm", "nhóm test"}):
+                return
+        elif len(cells) != len(rows[0]):
+            return
+        rows.append(cells)
+    if len(rows) > 1:
+        rows.insert(1, ["---"] * len(rows[0]))
+        return "\n".join("| " + " | ".join(c.replace("|", r"\|") for c in row) + " |" for row in rows)
+
+
 def _blocks(node):
     """Emit headings, text blocks and preformatted samples in document order."""
     blocks = "p|div|ul|ol|li|section|pre|table|tr|td|th|h[1-6]|blockquote|article|center|dl|dt|dd|thead|tbody"
@@ -105,6 +125,8 @@ def _blocks(node):
             yield from flush()
             if child.name == "pre":
                 yield "pre", _pre(child)
+            elif child.name == "table" and (table := _scoring_table(child)):
+                yield "table", table
             elif child.name == "tr" and [_text(cell).lower().strip(": ") for cell in
                                          child.find_all(["th", "td"], recursive=False)] in (
                     ["input", "output"], ["sample input", "sample output"]):
@@ -123,7 +145,7 @@ def sample(inp, out, official=False):
             "origin": "official" if official else "sample", "weight": 1}
 
 
-def _sections(blocks, warnings):
+def _sections(blocks, warnings, *, separator="\n\n"):
     fields = defaultdict(list)
     section = "statement"
     examples = []
@@ -167,7 +189,7 @@ def _sections(blocks, warnings):
             warnings.append("Ví dụ thiếu cặp input/output. Kiểm tra lại.")
             break
         tests.append(sample(examples[i][1], examples[i + 1][1]))
-    return {k: "\n\n".join(fields[k]) for k in ("statement", "input_format", "output_format")}, tests
+    return {k: separator.join(fields[k]) for k in ("statement", "input_format", "output_format")}, tests
 
 
 def finish(result):
@@ -276,6 +298,7 @@ def parse_problem(info, soup):
         raise ValueError("Không tìm thấy nội dung đề công khai.")
     seconds, memory = _limits(limits, warnings)
     _prepare(root, warnings)
-    fields, tests = _sections(_blocks(root), warnings)
+    # VNOJ uses separate blocks even for adjacent list items and example steps.
+    fields, tests = _sections(_blocks(root), warnings, separator="\n" if provider == "vnoj" else "\n\n")
     return finish(dict(title=title, seconds=seconds, memory=memory, warnings=warnings,
                        tests=tests, **fields, **meta))

@@ -1,0 +1,20 @@
+/* Profile cards inherit the site theme and navigation. */
+.pf-page,.pf-collection {
+  --pf-bg:#fcfcfd; --pf-card:#fff; --pf-soft:#f6f6f8; --pf-hover:#eeeef1;
+  --pf-fg:#24262b; --pf-dim:#61656e; --pf-border:#e9e9ed; --pf-green:#06713f; --pf-green-bg:#e7f7ee;
+  --pf-amber:#f5a623; --pf-bars:#eaecef; --pf-shadow:0 3px 12px #1418310c,0 1px 3px #1418310a;
+  --panel:var(--pf-card); --muted:var(--pf-dim); --ink:var(--pf-fg); --soft:var(--pf-soft); --line:var(--pf-border);
+}
+.pf-page {
+  min-height:100dvh; background:var(--pf-bg); color:var(--pf-fg); font-size:13px;
+}
+.pf-page[data-theme=dark],.dark .pf-collection {
+  color-scheme:dark;
+  --brand-focus:#ff9da2; --brand-faint:#3c2328; --danger:#ffb1b4; --danger-soft:#46272c;
+  --info:#c6e3ff; --info-soft:#20344a;
+  --pf-bg:#191919; --pf-card:#272727; --pf-soft:#303030; --pf-hover:#3a3a3a; --pf-border:#393939;
+  --pf-fg:#efeff0; --pf-dim:#aaabb1; --pf-green:#3ed686; --pf-green-bg:#193524;
+  --pf-bars:#444; --pf-shadow:0 2px 8px #0002; --brand:#ff8b91; --deep:#ffabb0; --brand-soft:#49292e;
+}
+.pf-page .content {padding-block:24px 80px; max-width:1170px; min-height:0}
+.pf-page dialog {background:var(--pf-card);color:var(--pf-fg)}

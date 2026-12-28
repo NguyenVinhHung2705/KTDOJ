@@ -1,6 +1,8 @@
+from importlib import import_module
 from io import BytesIO
 from zipfile import ZipFile
 
+from django.apps import apps
 from django.contrib.auth.models import Group, User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
@@ -12,20 +14,22 @@ from apps.learning.models import KnowledgePost
 
 class KnowledgeTests(TestCase):
     def setUp(self):
-        self.teacher = User.objects.create_user('teacher1')
-        self.teacher.groups.add(Group.objects.get(name='teacher'))
         self.student = User.objects.create_user('student1')
         self.staff = User.objects.create_user('staff1', is_staff=True)
         self.admin = User.objects.create_superuser('admin1', password='test')
 
     def test_post_permissions_and_download(self):
+        self.assertFalse(Group.objects.filter(name__iexact='teacher').exists())
+        # A custom group using the former name must not restore publishing rights.
+        self.student.groups.add(Group.objects.create(name='Teacher'))
         for user in (None, self.student, self.staff):
             self.client.logout()
             if user:
                 self.client.force_login(user)
+            self.assertFalse(self.client.get('/api/knowledge/').json()['can_share'])
             self.assertEqual(self.client.post('/api/knowledge/', {'title':'Denied', 'content':'x'}).status_code, 403)
         self.assertFalse(KnowledgePost.objects.exists())
-        self.client.force_login(self.teacher)
+        self.client.force_login(self.admin)
         result = self.client.post('/api/knowledge/', {'title':'PDF lesson', 'content':'Read this',
             'file':SimpleUploadedFile('lesson.pdf', b'%PDF-1.4 example')})
         self.assertEqual(result.status_code, 200, result.content)
@@ -65,7 +69,7 @@ class KnowledgeTests(TestCase):
         ]
         for ext, data, expected in cases:
             with self.subTest(ext=ext):
-                post = KnowledgePost.objects.create(author=self.teacher, title="Test", filename="a."+ext, attachment=data)
+                post = KnowledgePost.objects.create(author=self.admin, title="Test", filename="a."+ext, attachment=data)
                 url = f"/api/knowledge/{post.pk}/"
                 response = self.client.get(url+"preview/")
                 self.assertEqual(response["Content-Type"], "text/plain; charset=utf-8")
@@ -78,29 +82,47 @@ class KnowledgeTests(TestCase):
         with ZipFile(data, "w") as archive:
             archive.writestr("word/document.xml", '<!DOCTYPE doc [<!ENTITY secret "bad">]><doc/>')
         for name, body in [("wrong.pdf", b"<html>"), ("bad.docx", data.getvalue()), ("bad.zip", b"invalid")]:
-            post = KnowledgePost.objects.create(author=self.teacher, title="Bad", filename=name, attachment=body)
+            post = KnowledgePost.objects.create(author=self.admin, title="Bad", filename=name, attachment=body)
             self.assertEqual(self.client.get(f"/api/knowledge/{post.pk}/preview/").status_code, 400)
-        empty = KnowledgePost.objects.create(author=self.teacher, title="Text", content="Text only")
+        empty = KnowledgePost.objects.create(author=self.admin, title="Text", content="Text only")
         self.assertEqual(self.client.get(f"/api/knowledge/{empty.pk}/preview/").status_code, 404)
 
-    def test_teacher_list_checks_group_once(self):
-        KnowledgePost.objects.bulk_create([
-            KnowledgePost(author=author, title=str(n), content="Demo")
-            for n, author in enumerate([self.teacher, self.admin] * 5)
-        ])
-        self.client.force_login(self.teacher)
+    def test_legacy_group_removal_keeps_accounts_and_posts(self):
+        legacy = Group.objects.create(name="teacher")
+        other = Group.objects.create(name="other")
+        self.student.groups.add(legacy, other)
+        self.admin.groups.add(legacy)
+        post = KnowledgePost.objects.create(
+            author=self.student, title="Demo", filename="demo.txt", attachment=b"kept")
+        migration = import_module("apps.learning.migrations.0003_remove_teacher_group")
+        with connection.schema_editor(atomic=False) as editor:
+            migration.remove_teacher_group(apps, editor)
+        self.assertFalse(Group.objects.filter(pk=legacy.pk).exists())
+        self.assertEqual(list(self.student.groups.all()), [other])
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_superuser)
+        self.student.refresh_from_db()
+        self.assertFalse(self.student.is_superuser)
+        self.client.force_login(self.student)
         with CaptureQueriesContext(connection) as queries:
-            data = self.client.get("/api/knowledge/").json()
-        self.assertEqual(len(data["posts"]), 10)
-        for post in data["posts"]:
-            self.assertEqual(post["can_delete"], post["author"] == self.teacher.username)
-        self.assertEqual(sum('FROM "auth_group"' in q["sql"] for q in queries), 1)
+            listing = self.client.get("/api/knowledge/").json()
+        self.assertFalse(any('FROM "auth_group"' in q["sql"] for q in queries))
+        self.assertFalse(listing["can_share"])
+        self.assertFalse(listing["posts"][0]["can_delete"])
+        self.assertEqual(listing["posts"][0]["author"], self.student.username)
+        path = f"/api/knowledge/{post.pk}/"
+        self.assertEqual(self.client.post(path + "delete/").status_code, 403)
+        self.assertEqual(b"".join(self.client.get(path + "file/").streaming_content), b"kept")
+        self.client.force_login(self.admin)
+        listing = self.client.get("/api/knowledge/").json()
+        self.assertTrue(listing["can_share"])
+        self.assertTrue(listing["posts"][0]["can_delete"])
+        self.assertEqual(self.client.post(path + "delete/").status_code, 200)
 
-    def test_validation_and_teacher_ownership(self):
-        self.client.force_login(self.teacher)
+    def test_validation_and_search(self):
+        self.client.force_login(self.admin)
         self.assertEqual(self.client.post('/api/knowledge/', {'title':'Empty'}).status_code, 400)
         self.assertEqual(self.client.post('/api/knowledge/', {'title':'Unsafe',
             'file':SimpleUploadedFile('page.html', b'<html>')} ).status_code, 400)
-        post = KnowledgePost.objects.create(author=self.admin, title='Admin post', content='Hello')
-        self.assertEqual(self.client.post(f'/api/knowledge/{post.pk}/delete/', {}).status_code, 403)
+        KnowledgePost.objects.create(author=self.admin, title='Admin post', content='Hello')
         self.assertEqual(self.client.get('/api/knowledge/?q=missing').json()['posts'], [])

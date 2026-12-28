@@ -28,7 +28,7 @@ try {
   const live=await (await page.request.get(origin+'/api/users/')).json()
   await page.goto(url)
   await page.locator('.users-table table[aria-busy=false]').waitFor()
-  assert.equal(await page.locator('.topnav a[aria-current=page]').innerText(),'NGƯỜI DÙNG')
+  assert.equal(await page.locator('.topnav a[aria-current=page]').textContent(),'Người dùng')
   assert.equal(await rows.locator('.users-person').count(),live.items.length)
   await screen(1366,'live')
   if(live.items.length){
@@ -37,7 +37,7 @@ try {
     await input.press('Enter')
     await rows.first().getByText(first.username,{exact:true}).first().click()
     await page.locator('.pf-person').waitFor()
-    await page.locator('.pf-side a[href="#/users"]').click()
+    await page.locator('.topnav a[href="#/users"]').click()
     await page.locator('.users-table table[aria-busy=false]').waitFor()
   }
   console.log('PASS live board, navigation and public profiles')

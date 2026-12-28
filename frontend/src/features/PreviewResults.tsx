@@ -1,3 +1,4 @@
+import {Button as UiButton} from '@/components/ui/button'
 import {useEffect, useRef, useState} from 'react'
 import {Check, CircleAlert, Play, Square, Terminal} from 'lucide-react'
 import {api} from '../api/client'
@@ -98,7 +99,7 @@ export function PreviewResults({preview,cases,current,language,source,choose,edi
   const {batch,running,index,select,step,halt,stopping,retry}=preview
   if(!batch)return <div className="sd-empty"><Terminal size={24}/>
     <b>Chưa có kết quả chạy thử</b><small>Kiểm tra đầu ra với dữ liệu đang chọn. Lần chạy này không tính điểm.</small>
-    <button className="btn" disabled={disabled} onClick={run}><Play size={15}/>Chạy {current.name}</button>
+    <UiButton variant="outline" size="default" className="btn" disabled={disabled} onClick={run}><Play size={15}/>Chạy {current.name}</UiButton>
   </div>
   const {attempts,code}=batch
   const item=attempts[index]
@@ -120,16 +121,16 @@ export function PreviewResults({preview,cases,current,language,source,choose,edi
     {multi&&<>
       <div className="tc-toolbar">
         <TestStrip selected={test.id}>
-          {attempts.map((a,i)=><button key={a.test.id} aria-pressed={i===index} data-match={matches(a)}
+          {attempts.map((a,i)=><UiButton variant="embedded" size="embedded" key={a.test.id} aria-pressed={i===index} data-match={matches(a)}
             onClick={()=>{
               select(i)
               const currentIndex=cases.findIndex(c=>c.id===a.test.id)
               if(currentIndex>=0)choose(currentIndex)
             }}
-            title={verdict(a,i)}>{a.test.name} <small>{verdict(a,i)}</small></button>)}
+            title={verdict(a,i)}>{a.test.name} <small>{verdict(a,i)}</small></UiButton>)}
         </TestStrip>
-        {running&&step<attempts.length-1&&<button className="link" onClick={halt} disabled={stopping}>
-          <Square size={12}/>{stopping?'Đang dừng':'Dừng'}</button>}
+        {running&&step<attempts.length-1&&<UiButton variant="link" size="default" className="link" onClick={halt} disabled={stopping}>
+          <Square size={12}/>{stopping?'Đang dừng':'Dừng'}</UiButton>}
       </div>
       {running&&<small>{stopping?'Dừng sau lượt hiện tại':'Đang chạy '+(step+1)+' / '+attempts.length}</small>}
       {!running && step<attempts.length-1 && <small>Đã dừng sau {step+1} / {attempts.length} lượt. Các test còn lại chưa gửi.</small>}
@@ -140,8 +141,8 @@ export function PreviewResults({preview,cases,current,language,source,choose,edi
       {data?.frozen?<b>Cuộc thi đang đóng băng kết quả.</b>:data?<Verdict item={data}/>:!error&&
         <small>{pending?'Đang chờ máy chấm…':running?'Chờ đến lượt':'Chưa chạy'}</small>}
     </div>
-    {error&&<div className="error">{error} {id&&!running&&<button className="link" onClick={retry}>Thử tải lại</button>}</div>}
-    {stale&&<p className="sd-stale">Mã hoặc dữ liệu thử đã thay đổi. <button className="link" disabled={running||disabled} onClick={run}>Chạy lại mẫu đang chọn</button></p>}
+    {error&&<div className="error">{error} {id&&!running&&<UiButton variant="link" size="default" className="link" onClick={retry}>Thử tải lại</UiButton>}</div>}
+    {stale&&<p className="sd-stale">Mã hoặc dữ liệu thử đã thay đổi. <UiButton variant="link" size="default" className="link" disabled={running||disabled} onClick={run}>Chạy lại mẫu đang chọn</UiButton></p>}
     {data&&!data.frozen&&!waiting(data)&&<>
       <div className="row"><small>{code.language}</small>
         {data.seconds!=null&&<small>{data.seconds.toFixed(3)} s</small>}
@@ -156,7 +157,7 @@ export function PreviewResults({preview,cases,current,language,source,choose,edi
       <details><summary>Đầu vào đã chạy</summary><pre>{test.input||'(Trống)'}</pre></details>
       {!stale&&!running&&(match===false||advice[data.verdict||''])&&<div className="preview-help">
         <span>{match===false?'So sánh hai đầu ra và kiểm tra lại dữ liệu đầu vào.':<><b>{names[data.verdict!]}</b> · {advice[data.verdict!]}</>}</span>
-        <button className="link" onClick={edit}>Sửa mã</button>
+        <UiButton variant="link" size="default" className="link" onClick={edit}>Sửa mã</UiButton>
       </div>}
       {!stale&&!running&&!disabled&&allMatched&&<div className="preview-help passed">
         <span>{attempts.length===1?'Kết quả chạy thử đã khớp.':'Kết quả khớp cả '+attempts.length+' bộ dữ liệu.'} Chọn <b>{submitLabel}</b> để chấm điểm với bộ test chính thức.</span>

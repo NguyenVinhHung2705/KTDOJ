@@ -22,7 +22,7 @@ _INDEX = r"[A-Za-z][0-9]{0,2}"
 
 def identify(url):
     if (not isinstance(url, str) or len(url) > 500 or not url.startswith("https://")
-            or not re.fullmatch(r"[a-zA-Z0-9.:/?=#_-]+", url)):
+            or not re.fullmatch(r"[a-zA-Z0-9.:/?=#_&-]+", url)):
         raise ValueError("Cần URL HTTPS công khai hợp lệ.")
     parts = urlsplit(url)
     base = "https://" + parts.netloc
@@ -32,6 +32,10 @@ def identify(url):
         return dict(url=base + canonical, provider=provider, external_id=key, kind=kind)
 
     if base == _VNOJ:
+        if m := re.fullmatch(fr"/problems/?\?has_public_editorial=1(?:&page=({_NUMBER}))?", path):
+            page = m[1] or "1"
+            suffix = "" if page == "1" else "&page=" + page
+            return result("vnoj", "editorials-" + page, "/problems/?has_public_editorial=1" + suffix, "list")
         if m := re.fullmatch(fr"/problem/({_NAME})/?", path):
             return result("vnoj", m[1], "/problem/" + m[1])
         if m := re.fullmatch(fr"/contest/({_NAME})/?", path):
@@ -88,12 +92,50 @@ def _links(info, hrefs):
     return {"links": list(links)}
 
 
+def _editorials(info, soup):
+    from .recipes_vnoj import SUPPORTED
+
+    rows = {}
+    for row in soup.select("#problem-table tbody tr"):
+        name = row.select_one("td.problem-name a[href]")
+        if not name:
+            continue
+        url = urljoin(info["url"], name["href"])
+        match = re.fullmatch(re.escape(_VNOJ) + fr"/problem/({_NAME})", url)
+        if not match or not any(
+            urljoin(info["url"], a["href"]) == url + "/editorial" and a.select_one(".has-editorial-color.fa-check-circle")
+            for a in row.select("td a[href]")
+        ):
+            continue
+        rows[url] = {"title": name.get_text(" ", strip=True)[:180], "automatic": match[1] in SUPPORTED}
+    if not rows:
+        raise ValueError("Không tìm thấy bài có dấu xanh trên trang VNOJ này.")
+    page = int(info["external_id"].split("-")[1])
+    more = any(urljoin(info["url"], a["href"]) == f"{_VNOJ}/problems/?has_public_editorial=1&page={page+1}"
+               for a in soup.select(".pagination a[href]"))
+    return {"links": list(rows), "editorials": rows, "page": page, "more": more}
+
+
+def vnoj_page(page, editorials):
+    """Scan only the problem table, never links in navigation, notices or sidebars."""
+    if editorials:
+        return fetch(_VNOJ + "/problems/?has_public_editorial=1" + (f"&page={page}" if page > 1 else ""))
+    url = _VNOJ + "/problems/" + (f"?page={page}" if page > 1 else "")
+    soup = soup_for(read(url).decode("utf-8-sig"))
+    result = _links(identify(url), (node["href"] for node in soup.select("#problem-table tbody td.problem-name a[href]")))
+    result["more"] = any(urljoin(url, a["href"]) == f"{_VNOJ}/problems/?page={page+1}"
+                         for a in soup.select(".pagination a[href]"))
+    return result
+
+
 def parse(url, html):
     """Parse an authorized HTML snapshot without loading any linked resources."""
     info = identify(url)
     try:
         soup = soup_for(html)
         if info["kind"] == "list":
+            if info["provider"] == "vnoj" and info["external_id"].startswith("editorials-"):
+                return _editorials(info, soup)
             return _links(info, (a.get("href") for a in soup.find_all("a", href=True)))
         if info["provider"] == "yosupo":
             raise ValueError("Library Checker cần nội dung từ API công khai.")

@@ -1,0 +1,27 @@
+@layer theme, base, legacy, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(tw);
+@import "./shell.css";
+@custom-variant dark (&:where(.dark, .dark *));
+@theme inline {
+  --color-background:var(--panel);
+  --color-foreground:var(--ink);
+  --color-card:var(--panel);
+  --color-card-foreground:var(--ink);
+  --color-popover:var(--panel);
+  --color-popover-foreground:var(--ink);
+  --color-primary:var(--solid);
+  --color-primary-foreground:white;
+  --color-secondary:var(--subtle);
+  --color-secondary-foreground:var(--ink);
+  --color-muted:var(--soft);
+  --color-muted-foreground:var(--muted);
+  --color-accent:var(--brand-soft);
+  --color-accent-foreground:var(--brand);
+  --color-destructive:var(--solid);
+  --color-border:var(--line);
+  --color-input:var(--line);
+  --color-ring:var(--brand-focus);
+  --radius-md:var(--radius);
+  --radius-lg:var(--radius-panel);
+}

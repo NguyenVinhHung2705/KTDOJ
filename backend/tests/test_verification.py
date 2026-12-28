@@ -89,10 +89,10 @@ class RegistrationTests(TransactionTestCase):
         pending = User.objects.get()
         admin = User.objects.create_superuser("admin", "admin@example.org", "Admin123!xyz")
         self.client.force_login(admin)
-        url = "/admin/auth/user/"
+        url = "/api/manage/resources/auth.user/"
         self.assertContains(self.client.get(url), "Chờ xác thực email")
-        response = self.client.post(url, {"action": "cancel_activation", "_selected_action": pending.pk})
-        self.assertEqual(response.status_code, 302)
+        response = self.client.post(url, {"action": "cancel_activation", "ids": [pending.pk]}, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
         self.assertFalse(PendingRegistration.objects.exists())
         self.client.logout()
         self.assertEqual(self.post("register/verify", data).status_code, 400)

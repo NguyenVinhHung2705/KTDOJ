@@ -1,33 +1,33 @@
-.sd-clock {position:relative; font-size:13px; color:#465264}
+.sd-clock {position:relative; font-size:13px; color:light-dark(#465264,color-mix(in srgb,#465264 32%,white))}
 .sd-clock button,.sc-strip,.sc-notice {display:flex;align-items:center;justify-content:center;gap:6px}
-.sc-strip {gap:0;border-radius:8px;background:#e9ebee}
+.sc-strip {gap:0;border-radius:8px;background:var(--line)}
 .sc-strip button {height:33px;min-width:28px;border-radius:7px}
-.sc-strip button:hover,.sc-strip button[aria-expanded=true] {background:#dde1e6;color:#1a2432}
+.sc-strip button:hover,.sc-strip button[aria-expanded=true] {background:var(--line);color:light-dark(#1a2432,color-mix(in srgb,#1a2432 32%,white))}
 .sc-strip .sc-toggle {padding:0 8px}
-.sc-toggle svg:first-child,.sd-clock.is-running .sc-strip {color:#146ad6}
+.sc-toggle svg:first-child,.sd-clock.is-running .sc-strip {color:light-dark(#146ad6,color-mix(in srgb,#146ad6 32%,white))}
 .sc-strip time {font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:.01em}
-.sd-clock.is-done .sc-strip {background:#ffead1;color:#954001}
-.sc-menu,.sc-notice {position:absolute;z-index:15;right:0;top:calc(100% + 9px);background:white;
-  border:1px solid #e2e5ea;border-radius:12px;box-shadow:0 10px 36px #172a4621,0 2px 6px #172a460a}
+.sd-clock.is-done .sc-strip {background:var(--line);color:light-dark(#954001,color-mix(in srgb,#954001 32%,white))}
+.sc-menu,.sc-notice {position:absolute;z-index:15;right:0;top:calc(100% + 9px);background:var(--panel);
+  border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 36px #172a4621,0 2px 6px #172a460a}
 .sc-menu {width:250px;display:grid;gap:12px;padding:14px;max-height:calc(100dvh - 66px);overflow:auto}
 .sc-menu small {line-height:1.5}
 .sc-menu [role=alert] {color:var(--danger)}
 .sc-modes,.sc-duration,.sc-presets {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
-.sc-modes button {border:1px solid #e4e7eb;flex-direction:column;gap:8px;height:90px;border-radius:9px;font-weight:500}
-.sc-modes svg {color:#146ad6;width:26px;height:26px}
-.sc-modes button+button svg {color:#e78310}
-.sc-modes button:hover,.sc-presets button:hover {background:#f5f7fa}
-.sc-modes button[aria-pressed=true] {border-color:#737980;color:#181d23;background:#f5f6f7}
-.sc-duration label {text-align:center;font-size:12px;color:#5a6372}
+.sc-modes button {border:1px solid var(--line);flex-direction:column;gap:8px;height:90px;border-radius:9px;font-weight:500}
+.sc-modes svg {color:light-dark(#146ad6,color-mix(in srgb,#146ad6 32%,white));width:26px;height:26px}
+.sc-modes button+button svg {color:light-dark(#e78310,color-mix(in srgb,#e78310 32%,white))}
+.sc-modes button:hover,.sc-presets button:hover {background:var(--soft)}
+.sc-modes button[aria-pressed=true] {border-color:#737980;color:light-dark(#181d23,color-mix(in srgb,#181d23 32%,white));background:var(--soft)}
+.sc-duration label {text-align:center;font-size:12px;color:light-dark(#5a6372,color-mix(in srgb,#5a6372 32%,white))}
 .sc-duration input {display:block;margin-top:4px;width:100%;padding:6px 0;text-align:center;font-size:18px;color:var(--ink);font-variant-numeric:tabular-nums}
 .sc-presets {gap:4px}
-.sc-presets button {height:30px;border-radius:6px;background:#f3f4f6;font-size:11px}
-.sc-presets [aria-pressed=true] {background:#e6f2ff;color:#005fba}
-.sc-start {background:#202328;color:white;height:38px;border-radius:8px;font-weight:600}
-.sc-start:hover {color:white;background:#373a40}
+.sc-presets button {height:30px;border-radius:6px;background:var(--soft);font-size:11px}
+.sc-presets [aria-pressed=true] {background:var(--line);color:light-dark(#005fba,color-mix(in srgb,#005fba 32%,white))}
+.sc-start {background:#202328;color:#ffffff;height:38px;border-radius:8px;font-weight:600}
+.sc-start:hover {color:#ffffff;background:#373a40}
 .sc-start svg,.sc-strip>button:not(.sc-toggle):first-child svg {fill:currentColor}
 .sc-reset {height:26px}
-.sc-notice {width:215px;padding:10px 12px;color:#954001;background:#fff6e7;border-color:#f9d4a3;font-weight:600}
+.sc-notice {width:215px;padding:10px 12px;color:light-dark(#954001,color-mix(in srgb,#954001 32%,white));background:var(--soft);border-color:var(--line);font-weight:600}
 .sc-notice button {width:26px;height:26px;margin-left:auto}
 @media(max-width:1000px){
   .sc-strip [aria-label="Đặt lại đồng hồ"],.sc-strip .sc-toggle svg:last-child {display:none}
@@ -37,5 +37,5 @@
   .sc-menu,.sc-notice {position:fixed;top:48px;right:10px}
   .sc-strip button {height:34px}
   .sc-strip time {font-size:12px}
-  .sc-strip {background:#e5e8ee}
+  .sc-strip {background:var(--line)}
 }

@@ -61,7 +61,10 @@ try {
   })
   await page.goto(origin + '/#/contests')
   await page.getByRole('link', { name: 'Tạo cuộc thi' }).click()
-  await page.getByLabel('Tên cuộc thi').fill(room.title)
+  // The schedule's search field is still present until the hash route changes.
+  const title=page.locator('.pc-editor').getByLabel('Tên cuộc thi')
+  await title.fill(room.title)
+  assert.equal(await title.inputValue(),room.title)
   await page.getByLabel('Bắt đầu').selectOption('later')
   await page.getByLabel('Giờ Việt Nam').fill(start.slice(0, 16))
   await page.getByLabel('Thể thức').selectOption('IOI')
@@ -102,6 +105,7 @@ try {
   }
   await fits()
   await page.getByRole('button', { name: 'Tạo lại', exact: true }).click()
+  await page.getByRole('alertdialog').getByRole('button',{name:'Xác nhận'}).click()
   await page.waitForFunction(() => document.querySelector('[aria-label="Liên kết mời"]')?.value.endsWith('/rotated'))
   const url = await invite.inputValue()
   user = null

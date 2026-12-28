@@ -1,8 +1,15 @@
+import {Button as UiButton} from '@/components/ui/button'
+import {Badge as UiBadge} from '@/components/ui/badge'
+import {Input as UiInput} from '@/components/ui/input'
+import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
+import {Table as UiTable} from '@/components/ui/table'
+import {ask} from '@/components/Confirm'
+import { Pending } from '../Feedback'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3,
   Crown, Download, Flag, History, Megaphone, Plus, Search, Snowflake, Trophy,
-  UserPlus, Users,
+  UserPlus, Users, SlidersHorizontal,
 } from 'lucide-react'
 import { api, useApi, go, dateTime, type PageProps } from '../api/client'
 import { PrivatePage, RoomControls, timeVN, type Controls } from './PrivateContest'
@@ -85,35 +92,34 @@ function useAction(reload: () => void) {
   return { send, busy, error }
 }
 
-function Loading({ error }: { error?: string }) {
-  return error ? <div className="error" role="alert">{error}</div> : <div className="card empty">Đang tải…</div>
-}
 
 function Pager({ page, pages, set }: { page: number; pages: number; set: (n: number) => void }) {
   return pages > 1 ? <div className="row ct-pager">
-    <button className="btn" disabled={page <= 1} onClick={() => set(page - 1)} aria-label="Trang trước"><ChevronLeft /></button>
+    <UiButton variant="outline" size="default" className="btn" disabled={page <= 1} onClick={() => set(page - 1)} aria-label="Trang trước"><ChevronLeft /></UiButton>
     Trang {page} / {pages}
-    <button className="btn" disabled={page >= pages} onClick={() => set(page + 1)} aria-label="Trang sau"><ChevronRight /></button>
+    <UiButton variant="outline" size="default" className="btn" disabled={page >= pages} onClick={() => set(page + 1)} aria-label="Trang sau"><ChevronRight /></UiButton>
   </div> : null
 }
 
-function Badges({ c }: { c: Schedule }) {
+function Badges({ c, grouped=false }: { c: Schedule; grouped?: boolean }) {
   return <div className="row ct-tags">
-    {c.private && <span className="badge">Riêng tư</span>}
-    <span className={'ct-status ct-' + c.status}>{states[c.status]}</span>
-    <span className="badge">{c.format}</span>
+    {c.private && <UiBadge variant="secondary" className="badge">Riêng tư</UiBadge>}
+    {!grouped&&<span className={'ct-status ct-' + c.status}>{states[c.status]}</span>}
+    <UiBadge variant="secondary" className="badge">{c.format}</UiBadge>
     <span>{c.team ? 'Theo đội' : 'Cá nhân'}</span>
     <span>{c.rated ? 'Có Rating' : 'Không Rating'}</span>
   </div>
 }
 
 function ScheduleList() {
+  const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
   const [format, setFormat] = useState('')
   const [mode, setMode] = useState('')
   const [day, setDay] = useState('')
-  const { data, error } = useApi<{ items: (Schedule & { registered: number })[] }>('contests', 30000)
+  const filterCount = [status,format,mode,day].filter(Boolean).length
+  const { data, error, reload } = useApi<{ items: (Schedule & { registered: number })[] }>('contests', 30000)
   const order = { live: 0, upcoming: 1, ended: 2, cancelled: 3 }
   const items = data?.items.filter(c => (!status || c.status === status) && (!format || c.format === format)
     && (!mode || (mode === 'virtual' ? c.virtual : mode === 'team' ? c.team : !c.team))
@@ -122,7 +128,7 @@ function ScheduleList() {
     .sort((a, b) => order[a.status] - order[b.status] || seconds(a.start, b.start) * (a.status === 'ended' ? 1 : -1))
 
   return <>
-    <div className="page-head">
+    <div className="page-head ct-schedule-head">
       <h1>Cuộc thi</h1>
       <div className="row ct-schedule-actions">
         <a className="btn" href="#/contests/history"><History />Lịch sử thi</a>
@@ -131,50 +137,61 @@ function ScheduleList() {
         <a className="btn primary" href="#/contests/new"><Plus />Tạo cuộc thi</a>
       </div>
     </div>
-    <div className="card ct-filters ct-schedule-filters">
-      <label className="ct-search"><Search /><input type="search" aria-label="Tên cuộc thi" placeholder="Tìm cuộc thi" value={query} onChange={e => setQuery(e.target.value)} /></label>
-      <select aria-label="Trạng thái" value={status} onChange={e => setStatus(e.target.value)}>
+    <div className="card ct-filters ct-schedule-filters" data-open={open}>
+      <label className="ct-search"><Search /><UiInput type="search" aria-label="Tên cuộc thi" placeholder="Tìm cuộc thi" value={query} onChange={e => setQuery(e.target.value)} /></label>
+      <UiButton variant="outline" size="default" className="btn ct-toggle" aria-expanded={open} onClick={()=>setOpen(!open)}>
+        <SlidersHorizontal/>Bộ lọc{filterCount?' ('+filterCount+')':''}
+      </UiButton>
+      <UiNativeSelect inline aria-label="Trạng thái" value={status} onChange={e => setStatus(e.target.value)}>
         <option value="">Mọi trạng thái</option>
         {Object.entries(states).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-      </select>
-      <select aria-label="Thể thức" value={format} onChange={e => setFormat(e.target.value)}>
+      </UiNativeSelect>
+      <UiNativeSelect inline aria-label="Thể thức" value={format} onChange={e => setFormat(e.target.value)}>
         <option value="">Mọi thể thức</option>{['ICPC', 'IOI', 'VNOJ'].map(k => <option key={k}>{k}</option>)}
-      </select>
-      <select aria-label="Hình thức thi" value={mode} onChange={e => setMode(e.target.value)}>
+      </UiNativeSelect>
+      <UiNativeSelect inline aria-label="Hình thức thi" value={mode} onChange={e => setMode(e.target.value)}>
         <option value="">Mọi hình thức</option><option value="individual">Cá nhân</option>
         <option value="team">Theo đội</option><option value="virtual">Có thể thi ảo</option>
-      </select>
-      <input type="date" aria-label="Ngày thi" value={day} onChange={e => setDay(e.target.value)} />
+      </UiNativeSelect>
+      <UiInput type="date" aria-label="Ngày thi" value={day} onChange={e => setDay(e.target.value)} />
       {(query||format||status||day||mode)&&<div className="row between ct-reset">
         <small role="status">{items?.length??0} cuộc thi</small>
-        <button className="link" onClick={()=>{setQuery('');setStatus('');setFormat('');setDay('');setMode('')}}>Xóa bộ lọc</button>
+        <UiButton variant="link" size="default" className="link" onClick={()=>{setQuery('');setStatus('');setFormat('');setDay('');setMode('')}}>Xóa bộ lọc</UiButton>
       </div>}
     </div>
-    {!items ? <Loading error={error} /> : !items.length ? <div className="card empty">Chưa có cuộc thi phù hợp.</div> :
-      items.map(c => <article key={c.id} className={'card ct-event' + (c.status === 'live' ? ' ct-featured' : '')}>
-        <div className="ct-date" aria-hidden="true">
-          <span>Tháng {new Date(c.start).getMonth() + 1}</span><b>{new Date(c.start).getDate()}</b>
-        </div>
-        <div className="ct-summary">
-          <Badges c={c} />
-          <h2><a href={'#/contests/' + c.id}>{c.title}</a></h2>
-          <div className="row muted ct-meta">
-            <span><CalendarDays />{dateTime(c.start)}</span><span><Clock3 />{duration(c)}</span>
-            <span><Users />{c.registered} {c.team ? 'đội' : 'thí sinh'}</span>
+    {!items ? <Pending error={error} retry={reload} label="Đang tải lịch thi…"/> : !items.length ? <div className="card empty" role="status">Chưa có cuộc thi phù hợp.</div> :
+      Array.from(new Set(items.map(c=>c.status))).map(state=>{
+        const group=items.filter(c=>c.status===state)
+        return <section className="ct-group" aria-label={states[state]} key={state}>
+          <h2>{states[state]} <span>{group.length}</span></h2>
+          <div className="card flush">
+            {group.map(c => <article key={c.id} className={'ct-event' + (c.status === 'live' ? ' ct-featured' : '')}>
+              <div className="ct-date" aria-hidden="true">
+                <span>Tháng {new Date(c.start).getMonth() + 1}</span><b>{new Date(c.start).getDate()}</b>
+              </div>
+              <div className="ct-summary">
+                <Badges c={c} grouped/>
+                <h2><a href={'#/contests/' + c.id}>{c.title}</a></h2>
+                <div className="row muted ct-meta">
+                  <span><CalendarDays />{dateTime(c.start)}</span><span><Clock3 />{duration(c)}</span>
+                  <span><Users />{c.registered} {c.team ? 'đội' : 'thí sinh'}</span>
+                </div>
+                {c.reason && <p className="error">{c.reason}</p>}
+              </div>
+              <a className={'btn' + (c.status === 'live' ? ' primary' : '')} href={'#/contests/' + c.id}>
+                {c.status === 'live' ? 'Vào cuộc thi' : c.virtual ? 'Kết quả và thi ảo' : 'Xem chi tiết'}<ArrowRight />
+              </a>
+            </article>)}
           </div>
-          {c.reason && <p className="error">{c.reason}</p>}
-        </div>
-        <a className={'btn' + (c.status === 'live' ? ' primary' : '')} href={'#/contests/' + c.id}>
-          {c.status === 'live' ? 'Vào cuộc thi' : c.virtual ? 'Kết quả và thi ảo' : 'Xem chi tiết'}<ArrowRight />
-        </a>
-      </article>)}
+        </section>
+      })}
   </>
 }
 
 function PersonalHistory() {
   const [filters, setFilters] = useState({ q: '', kind: '', from: '', to: '' })
   const [page, setPage] = useState(1)
-  const { data, error } = useApi<{ items: HistoryEntry[]; pages: number }>(
+  const { data, error, reload } = useApi<{ items: HistoryEntry[]; pages: number }>(
     'contests/history?' + new URLSearchParams({ ...filters, page: String(page) }),
   )
   function change(key: string, value: string) {
@@ -184,15 +201,15 @@ function PersonalHistory() {
   return <>
     <div className="page-head"><h1>Lịch sử thi</h1><Back /></div>
     <div className="card ct-filters">
-      <label className="field">Cuộc thi hoặc đội<input type="search" value={filters.q} onChange={e => change('q', e.target.value)} /></label>
-      <label className="field">Hình thức<select value={filters.kind} onChange={e => change('kind', e.target.value)}>
+      <label className="field">Cuộc thi hoặc đội<UiInput type="search" value={filters.q} onChange={e => change('q', e.target.value)} /></label>
+      <label className="field">Hình thức<UiNativeSelect inline value={filters.kind} onChange={e => change('kind', e.target.value)}>
         <option value="">Tất cả</option><option value="official">Chính thức</option>
         <option value="team">Theo đội</option><option value="virtual">Thi ảo</option><option value="private">Phòng riêng</option>
-      </select></label>
-      <label className="field">Từ ngày<input type="date" value={filters.from} onChange={e => change('from', e.target.value)} /></label>
-      <label className="field">Đến ngày<input type="date" value={filters.to} onChange={e => change('to', e.target.value)} /></label>
+      </UiNativeSelect></label>
+      <label className="field">Từ ngày<UiInput type="date" value={filters.from} onChange={e => change('from', e.target.value)} /></label>
+      <label className="field">Đến ngày<UiInput type="date" value={filters.to} onChange={e => change('to', e.target.value)} /></label>
     </div>
-    {!data ? <Loading error={error} /> : !data.items.length ? <div className="card empty">Chưa có lượt thi phù hợp.</div> :
+    {!data ? <Pending error={error} retry={reload}/> : !data.items.length ? <div className="card empty">Chưa có lượt thi phù hợp.</div> :
       <div className="card stack">
         {data.items.map(e => <div key={e.id} className="ct-line">
           <div>
@@ -272,19 +289,19 @@ function Register({ c, user, requireLogin, reload }: Pick<PageProps, 'user' | 'r
     <h2>{virtual ? 'Luyện lại đề thi' : 'Ghi danh'}</h2>
     {virtual && <p>Thi cá nhân trong {duration(c)}. Bạn sẽ được xếp hạng cùng các thí sinh của kỳ thi gốc theo thời gian đã thi. Phiên này không tính Rating và đồng hồ vẫn chạy khi bạn rời trang.</p>}
     {user && c.team && !virtual && <div className="row">
-      <select required aria-label="Đội dự thi" value={team} onChange={e => setTeam(e.target.value)}>
+      <UiNativeSelect inline required aria-label="Đội dự thi" value={team} onChange={e => setTeam(e.target.value)}>
         <option value="">Chọn đội bạn làm đội trưởng</option>
         {teams?.map(t => <option key={t.id} value={t.id} disabled={t.members.length < 2}>{t.name} · {t.members.length} người</option>)}
-      </select><a className="ct-link" href="#/teams">Quản lý đội</a>
+      </UiNativeSelect><a className="ct-link" href="#/teams">Quản lý đội</a>
     </div>}
     <div className="row ct-spread">
       {user && <label className="row ct-check">
         <input required type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} />
         {virtual ? 'Tôi sẵn sàng bắt đầu tính giờ' : 'Tôi đồng ý với điều lệ cuộc thi'}
       </label>}
-      <button className="btn primary" disabled={busy}>{user ? action : 'Đăng nhập để ' + action.toLocaleLowerCase()}<ArrowRight /></button>
+      <UiButton variant="default" size="default" className="btn primary" disabled={busy}>{user ? action : 'Đăng nhập để ' + action.toLocaleLowerCase()}<ArrowRight /></UiButton>
     </div>
-    {(error || teamError) && <Loading error={error || teamError} />}
+    {(error || teamError) && <Pending error={error || teamError} />}
   </form>
 }
 
@@ -324,25 +341,25 @@ function Standings({ c, board, virtual, entry }: { c: Details; board: Board; vir
     <div className="row ct-spread">
       <div>
         <h2 className="row"><Trophy />{virtual ? 'Bảng xếp hạng thi ảo' : 'Bảng xếp hạng'}
-          <span className="badge">{(replay ? replay.frozen : c.frozen) ? 'Đóng băng' : final ? 'Đã chốt' : 'Tạm thời'}</span>
+          <UiBadge variant="secondary" className="badge">{(replay ? replay.frozen : c.frozen) ? 'Đóng băng' : final ? 'Đã chốt' : 'Tạm thời'}</UiBadge>
         </h2>
         <p className="muted">{replay
           ? (replay.finished ? 'Kết quả sau ' : 'Phát lại đến ') + clockText(replay.elapsed) + ' · ' + dateTime(replay.replay_at)
           : 'Cập nhật ' + new Date(c.now).toLocaleTimeString('vi-VN')}</p>
       </div>
       <div className="row ct-board-tools">
-        <input type="search" aria-label="Lọc bảng xếp hạng" placeholder={c.team ? (virtual ? 'Tên đội hoặc thí sinh' : 'Tên đội') : 'Tên thí sinh'} value={query} onChange={e => setQuery(e.target.value)} />
-        {replay && <button className="btn" onClick={jumpToMe}>Đến vị trí của tôi</button>}
-        {!virtual && c.exports.map(k => <button disabled={busy} className="btn" key={k} onClick={() => void download(k)}>
-          <Download />{k === 'csv' ? 'Xuất CSV' : 'Bài nộp ZIP'}</button>)}
+        <UiInput type="search" aria-label="Lọc bảng xếp hạng" placeholder={c.team ? (virtual ? 'Tên đội hoặc thí sinh' : 'Tên đội') : 'Tên thí sinh'} value={query} onChange={e => setQuery(e.target.value)} />
+        {replay && <UiButton variant="outline" size="default" className="btn" onClick={jumpToMe}>Đến vị trí của tôi</UiButton>}
+        {!virtual && c.exports.map(k => <UiButton variant="outline" size="default" disabled={busy} className="btn" key={k} onClick={() => void download(k)}>
+          <Download />{k === 'csv' ? 'Xuất CSV' : 'Bài nộp ZIP'}</UiButton>)}
       </div>
     </div>
     {replay?.frozen && <p className="ct-note"><Snowflake /> Điểm đối thủ đóng băng từ {dateTime(c.freeze!)} của kỳ thi gốc. Điểm của bạn vẫn cập nhật. Toàn bộ kết quả sẽ mở khi hết giờ.</p>}
     {replay && board.rows.length === 1 && <p className="muted">Kỳ thi gốc chưa có thí sinh để so sánh.</p>}
-    {error && <Loading error={error} />}
+    {error && <Pending error={error} />}
     {board.pending && <p className="ct-note">Có lượt chấm cần xử lý. Điểm được cập nhật khi có kết quả hợp lệ.</p>}
     {!rows.length ? <div className="empty">Chưa có kết quả phù hợp.</div> :
-      <div className="table-wrap"><table className="ct-board">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Bảng điểm cuộc thi"><UiTable embedded className="ct-board">
         <thead><tr><th>Hạng</th><th>{c.team ? (virtual ? 'Đội / Thí sinh' : 'Đội') : 'Thí sinh'}</th><th>Điểm</th>
           <th>Thời gian ({c.format === 'ICPC' ? 'phút' : 'giây'})</th>
           {c.tasks.map((_, i) => <th key={i}>{taskLetter(i)}</th>)}
@@ -360,7 +377,7 @@ function Standings({ c, board, virtual, entry }: { c: Details; board: Board; vir
             </> : '—'}
           </td>)}
         </tr>)}</tbody>
-      </table></div>}
+      </UiTable></div>}
     <small className="muted"><Flag /> Đạt tối đa đầu tiên · Thời gian dưới từng bài tính bằng phút, kèm số phút phạt.</small>
   </div>
 }
@@ -384,11 +401,11 @@ function ContestDetail(props: PageProps) {
     return () => window.clearTimeout(timer)
   }, [data, reload, wantVirtual])
   const c = data || (error && /fetch|network|load failed/i.test(error) ? previous : undefined)
-  if (!c) return <Loading error={error} />
+  if (!c) return <Pending error={error} retry={reload} label="Đang tải cuộc thi…"/>
   if (wantVirtual && !c.virtual_board) return <div className="card stack">
     <p>{c.reason || (props.user ? 'Không tìm thấy phiên thi ảo của bạn.' : 'Đăng nhập để xem phiên thi ảo của bạn.')}</p>
     <div className="row">
-      {!props.user && <button className="btn primary" onClick={props.requireLogin}>Đăng nhập</button>}
+      {!props.user && <UiButton variant="default" size="default" className="btn primary" onClick={props.requireLogin}>Đăng nhập</UiButton>}
       <a className="btn" href={'#/' + path}>Về kỳ thi chính thức</a>
     </div>
   </div>
@@ -403,11 +420,11 @@ function ContestDetail(props: PageProps) {
       <Back />
       {c.private && <a className="btn" href="#/contests/mine">Cuộc thi của tôi</a>}
       {c.practice && <div className="tabs">
-        <button className={!virtual ? 'active' : ''} onClick={() => go(path)}>Chính thức</button>
-        <button className={virtual ? 'active' : ''} onClick={() => go(path + '/virtual')}>Phiên thi ảo</button>
+        <UiButton variant="embedded" size="embedded" className={!virtual ? 'active' : ''} onClick={() => go(path)}>Chính thức</UiButton>
+        <UiButton variant="embedded" size="embedded" className={virtual ? 'active' : ''} onClick={() => go(path + '/virtual')}>Phiên thi ảo</UiButton>
       </div>}
     </div>
-    {error && <div className="error" role="alert">Mất kết nối. Dữ liệu lưu từ {dateTime(c.now)}. <button className="btn" onClick={reload}>Thử lại</button></div>}
+    {error && <div className="error" role="alert">Mất kết nối. Dữ liệu lưu từ {dateTime(c.now)}. <UiButton variant="outline" size="default" className="btn" onClick={reload}>Thử lại</UiButton></div>}
     <div className="card ct-summary ct-featured">
       <div className="row ct-spread">
         <div>
@@ -418,7 +435,7 @@ function ContestDetail(props: PageProps) {
         </div>
         {c.status === 'upcoming' ? <Clock label="Bắt đầu sau" now={c.now} target={c.start} /> :
           c.status === 'live' || playing ? <Clock label="Thời gian còn lại" now={c.now} target={entry?.end ?? c.end} begins={virtual ? entry?.start : undefined} /> :
-          virtual && <span className="badge">Phiên đã hết giờ</span>}
+          virtual && <UiBadge variant="secondary" className="badge">Phiên đã hết giờ</UiBadge>}
       </div>
       {entry && <div className="ct-note">
         <div className="row ct-spread">
@@ -487,13 +504,13 @@ function TeamPanel({ team, owner, reload, limit }: { team: Team; owner: boolean;
   const [username, setUsername] = useState('')
   const { busy, error, send } = useAction(reload)
   const path = 'teams/' + team.id
-  function act(action: string, person: string, message?: string) {
-    if (message && !window.confirm(message)) return
+  async function act(action: string, person: string, message?: string) {
+    if (message && !await ask(message)) return
     void send(path, { action, username: person, confirm: !!message }, () => setUsername(''))
   }
   return <div className="card stack">
     <div className="row ct-spread"><h2>{team.name}</h2>
-      <span className="badge">{team.members.length} / {limit} thành viên</span>
+      <UiBadge variant="secondary" className="badge">{team.members.length} / {limit} thành viên</UiBadge>
     </div>
     {team.contests.map(c => <a className="ct-link" key={c.id} href={'#/contests/' + c.id}>Đã đăng ký · {c.title}</a>)}
     {team.locked && <div className="ct-note">Đội hình đang khóa theo đăng ký thi.</div>}
@@ -501,28 +518,28 @@ function TeamPanel({ team, owner, reload, limit }: { team: Team; owner: boolean;
       <a className="ct-link" href={'#/profile/' + encodeURIComponent(m.username)}>{m.username}</a>
       {team.owner === m.id ? <span className="row muted"><Crown />Đội trưởng</span> : owner && !team.locked &&
         <div className="row">
-          {!team.contests.length && <button className="btn" disabled={busy} onClick={() => act('transfer', m.username, 'Chuyển quyền đội trưởng cho ' + m.username + '?')}>Chuyển quyền</button>}
-          <button className="btn danger" disabled={busy} onClick={() => act('remove', m.username, 'Đưa ' + m.username + ' ra khỏi đội?')}>Loại khỏi đội</button>
+          {!team.contests.length && <UiButton variant="outline" size="default" className="btn" disabled={busy} onClick={() => act('transfer', m.username, 'Chuyển quyền đội trưởng cho ' + m.username + '?')}>Chuyển quyền</UiButton>}
+          <UiButton variant="outline" size="default" className="btn danger" disabled={busy} onClick={() => act('remove', m.username, 'Đưa ' + m.username + ' ra khỏi đội?')}>Loại khỏi đội</UiButton>
         </div>}
     </div>)}
     {owner && !team.locked && <>
       {team.members.length < limit && <form className="ct-inline" onSubmit={e => { e.preventDefault(); act('invite', username) }}>
-        <input required maxLength={150} aria-label="Tên đăng nhập người được mời" placeholder="Tên đăng nhập" value={username} onChange={e => setUsername(e.target.value)} />
-        <button className="btn primary" disabled={busy}><UserPlus />Gửi lời mời</button>
+        <UiInput required maxLength={150} aria-label="Tên đăng nhập người được mời" placeholder="Tên đăng nhập" value={username} onChange={e => setUsername(e.target.value)} />
+        <UiButton variant="default" size="default" className="btn primary" disabled={busy}><UserPlus />Gửi lời mời</UiButton>
       </form>}
       <details className="ct-rules">
         <summary>Đổi tên đội</summary>
         <form className="ct-inline" onSubmit={e => { e.preventDefault(); void send(path, { action: 'rename', name }) }}>
-          <input required aria-label="Tên mới" minLength={2} maxLength={64} value={name} onChange={e => setName(e.target.value)} />
-          <button className="btn" disabled={busy || name === team.name}>Lưu tên</button>
+          <UiInput required aria-label="Tên mới" minLength={2} maxLength={64} value={name} onChange={e => setName(e.target.value)} />
+          <UiButton variant="outline" size="default" className="btn" disabled={busy || name === team.name}>Lưu tên</UiButton>
         </form>
       </details>
     </>}
     {owner && team.invitations.map(m => <div key={m.id} className="ct-line">
-      <span>Đang chờ · {m.username}</span><button className="btn" disabled={busy} onClick={() => act('revoke', m.username)}>Thu hồi</button>
+      <span>Đang chờ · {m.username}</span><UiButton variant="outline" size="default" className="btn" disabled={busy} onClick={() => act('revoke', m.username)}>Thu hồi</UiButton>
     </div>)}
-    {!owner && !team.locked && <div><button className="btn danger" disabled={busy} onClick={() => act('leave', '', 'Rời đội ' + team.name + '?')}>Rời đội</button></div>}
-    {error && <Loading error={error} />}
+    {!owner && !team.locked && <div><UiButton variant="outline" size="default" className="btn danger" disabled={busy} onClick={() => act('leave', '', 'Rời đội ' + team.name + '?')}>Rời đội</UiButton></div>}
+    {error && <Pending error={error} />}
   </div>
 }
 
@@ -542,19 +559,19 @@ function Teams({ user }: PageProps) {
           {data?.invites.map(t => <div key={t.id} className="ct-line">
             <div><strong>{t.name}</strong><p className="muted">Đội trưởng · {t.owner}</p></div>
             <div className="row">
-              <button className="btn primary" disabled={action.busy} onClick={() => void action.send('teams/' + t.id, { action: 'accept' })}>Chấp nhận</button>
-              <button className="btn" disabled={action.busy} onClick={() => void action.send('teams/' + t.id, { action: 'decline' })}>Từ chối</button>
+              <UiButton variant="default" size="default" className="btn primary" disabled={action.busy} onClick={() => void action.send('teams/' + t.id, { action: 'accept' })}>Chấp nhận</UiButton>
+              <UiButton variant="outline" size="default" className="btn" disabled={action.busy} onClick={() => void action.send('teams/' + t.id, { action: 'decline' })}>Từ chối</UiButton>
             </div>
           </div>)}
-          {action.error && <Loading error={action.error} />}
+          {action.error && <Pending error={action.error} />}
         </div>
-        {!data ? <Loading error={error} /> : !data.teams.length ? <div className="card empty">Bạn chưa tham gia đội nào.</div> :
+        {!data ? <Pending error={error} retry={reload}/> : !data.teams.length ? <div className="card empty">Bạn chưa tham gia đội nào.</div> :
           data.teams.map(t => <TeamPanel key={t.id} team={t} limit={data.limit} owner={t.owner === user?.id} reload={reload} />)}
       </div>
       <form className="card stack ct-create" onSubmit={e => { e.preventDefault(); void action.send('teams', { name }, () => setName('')) }}>
         <h2>Tạo đội mới</h2>
-        <label className="field">Tên đội<input required minLength={2} maxLength={64} placeholder="Nhập tên đội" value={name} onChange={e => setName(e.target.value)} /></label>
-        <button className="btn primary" disabled={action.busy}><Plus />Tạo đội</button>
+        <label className="field">Tên đội<UiInput required minLength={2} maxLength={64} placeholder="Nhập tên đội" value={name} onChange={e => setName(e.target.value)} /></label>
+        <UiButton variant="default" size="default" className="btn primary" disabled={action.busy}><Plus />Tạo đội</UiButton>
         <p className="muted">Đội trưởng đăng ký từ 2 đến {data?.limit ?? 3} người. Có thể tham gia nhiều đội, mỗi kỳ chỉ thi cho một đội. Khi thi, đội hình đã chốt được giữ nguyên.</p>
       </form>
     </div>
@@ -571,7 +588,7 @@ export default function Contests(props: PageProps) {
     {roomPage ? <PrivatePage {...props}/> : (teams || history) && !user ? <div className="card stack">
       <h1>{teams ? 'Đội của tôi' : 'Lịch sử thi'}</h1>
       <p>Đăng nhập để xem {teams ? 'đội và lời mời của bạn' : 'các lượt thi của bạn'}.</p>
-      <div className="row"><button className="btn primary" onClick={requireLogin}>Đăng nhập</button><Back /></div>
+      <div className="row"><UiButton variant="default" size="default" className="btn primary" onClick={requireLogin}>Đăng nhập</UiButton><Back /></div>
     </div> : teams ? <Teams {...props} /> : history ? <PersonalHistory /> :
       parts[1] && /^\d{1,18}$/.test(parts[1]) ? <ContestDetail {...props} /> : <ScheduleList />}
   </div>

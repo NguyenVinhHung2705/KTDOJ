@@ -1,3 +1,6 @@
+import {Button as UiButton} from '@/components/ui/button'
+import {Textarea as UiTextarea} from '@/components/ui/textarea'
+import {ask} from '@/components/Confirm'
 import {useLayoutEffect, useRef, useState} from 'react'
 import {CopyPlus, Play, Plus, RotateCcw, Trash2} from 'lucide-react'
 import {bytes} from './useDraft'
@@ -74,8 +77,8 @@ export function useTestCases(scope:string, samples:Sample[], signedIn:boolean){
       persist(custom.map((c,i)=>i===selection-samples.length?{...c,...change}:c))
     }
   }
-  function remove(){
-    if(active.sample || !window.confirm('Xóa '+active.name+' cùng dữ liệu đã nhập?'))return
+  async function remove(){
+    if(active.sample || !await ask('Xóa '+active.name+' cùng dữ liệu đã nhập?'))return
     if(cases.length===1){
       persist([{n:next.current++,input:''}])
       return
@@ -115,34 +118,34 @@ export function TestInputs({tests,runAll,blocked}:{tests:ReturnType<typeof useTe
   return <div className="sd-inputs">
     <div className="tc-toolbar">
       <TestStrip selected={active.id}>
-        {cases.map((c,i)=><button key={c.id} aria-pressed={selection===i}
-          onClick={()=>choose(i)}>{c.name}{c.sample&&c.input!==c.sample.input?' •':''}</button>)}
+        {cases.map((c,i)=><UiButton variant="embedded" size="embedded" key={c.id} aria-pressed={selection===i}
+          onClick={()=>choose(i)}>{c.name}{c.sample&&c.input!==c.sample.input?' •':''}</UiButton>)}
       </TestStrip>
-      <button className="icon tc-add" title={full?'Tối đa 10 test tự nhập':'Thêm test'}
-        aria-label="Thêm test" disabled={full} onClick={()=>create(false)}><Plus size={18}/></button>
-      <button className="icon" title="Nhân bản test" aria-label="Nhân bản test" disabled={full||invalidCase(active)}
-        onClick={()=>create(true)}><CopyPlus size={16}/></button>
-      {sample?<button className="icon" title="Khôi phục mẫu" aria-label="Khôi phục mẫu" disabled={sample.input===active.input}
-        onClick={()=>{if(window.confirm('Khôi phục dữ liệu mẫu này?'))edit({input:sample.input})}}><RotateCcw size={15}/></button>
-        :<button className="icon tc-delete" aria-label="Xóa test" title="Xóa test" onClick={remove}><Trash2 size={16}/></button>}
+      <UiButton variant="ghost" size="icon" className="icon tc-add" title={full?'Tối đa 10 test tự nhập':'Thêm test'}
+        aria-label="Thêm test" disabled={full} onClick={()=>create(false)}><Plus size={18}/></UiButton>
+      <UiButton variant="ghost" size="icon" className="icon" title="Nhân bản test" aria-label="Nhân bản test" disabled={full||invalidCase(active)}
+        onClick={()=>create(true)}><CopyPlus size={16}/></UiButton>
+      {sample?<UiButton variant="ghost" size="icon" className="icon" title="Khôi phục mẫu" aria-label="Khôi phục mẫu" disabled={sample.input===active.input}
+        onClick={async()=>{if(await ask('Khôi phục dữ liệu mẫu này?'))edit({input:sample.input})}}><RotateCcw size={15}/></UiButton>
+        :<UiButton variant="ghost" size="icon" className="icon tc-delete" aria-label="Xóa test" title="Xóa test" onClick={remove}><Trash2 size={16}/></UiButton>}
     </div>
     <div className="tc-fields">
       <label>{!sample && active.expected!==undefined&&<small>Đầu vào</small>}
-      <textarea ref={input} value={active.input} className="code" spellCheck={false} aria-label="Dữ liệu chạy thử"
+      <UiTextarea ref={input} value={active.input} className="code" spellCheck={false} aria-label="Dữ liệu chạy thử"
         placeholder="Nhập dữ liệu cho chương trình…" onChange={e=>edit({input:e.target.value})}/></label>
-      {!sample && active.expected!==undefined&&<label><small>Đầu ra mong đợi</small><textarea className="code" value={active.expected} spellCheck={false}
+      {!sample && active.expected!==undefined&&<label><small>Đầu ra mong đợi</small><UiTextarea className="code" value={active.expected} spellCheck={false}
         aria-label="Đầu ra mong đợi" placeholder="Đầu ra mong đợi" onChange={e=>edit({expected:e.target.value})}/></label>}
     </div>
     <div className="tc-bottom">
       <small title="Giới hạn mỗi ô 16 KiB">{bytes(active.input).toLocaleString('vi-VN')} / 16.384 B</small>
-      {!sample&&<label><input type="checkbox" checked={active.expected!==undefined} onChange={e=>{
+      {!sample&&<label><input type="checkbox" checked={active.expected!==undefined} onChange={async e=>{
         if(e.target.checked)edit({expected:''})
-        else if(!active.expected||window.confirm('Bỏ đầu ra mong đợi đã nhập?'))edit({expected:undefined})
+        else if(!active.expected||await ask('Bỏ đầu ra mong đợi đã nhập?'))edit({expected:undefined})
       }}/>Đầu ra mong đợi</label>}
       {sample&&<small>Chạy thử không tính điểm</small>}
-      {cases.length>1&&<button className="link" disabled={blocked}
+      {cases.length>1&&<UiButton variant="link" size="default" className="link" disabled={blocked}
         title="Chạy lần lượt các mẫu và test tự nhập. Mỗi test dùng một lượt chạy thử." onClick={runAll}>
-        <Play size={16}/>Chạy tất cả ({cases.length})</button>}
+        <Play size={16}/>Chạy tất cả ({cases.length})</UiButton>}
     </div>
     {full&&<small>Đã đủ 10 test tự nhập.</small>}
     {warning&&<small role="alert">{warning}</small>}

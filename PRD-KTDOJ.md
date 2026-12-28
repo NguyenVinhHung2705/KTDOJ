@@ -1,5 +1,7 @@
 # PRD — Hệ thống luyện tập thuật toán
 
+> Đối chiếu bản demo ngày 27/12/2026 qua [kịch bản nghiệm thu](docs/demo.md), [quản trị và phân quyền](docs/quan-tri.md) và [nhập đề](docs/nhap-de.md). Các tiêu chí trong PRD mô tả mục tiêu sản phẩm. Phạm vi đã kiểm thử được ghi riêng theo ngày.
+
 > Mô tả ngắn: Hệ thống web hỗ trợ sinh viên học giải thuật và người luyện ICPC luyện bài, thi lập trình, quan sát quá trình thực thi và học theo lộ trình cá nhân.
 
 ---
@@ -23,7 +25,7 @@
 - Nỗi đau cụ thể: Khó hiểu nguyên nhân sai, diễn biến thực thi, phần kiến thức còn thiếu và bài nên luyện tiếp.
 - Họ dùng tool nào hiện tại: Chưa có dữ liệu khảo sát.
 
-Giảng viên và người biên soạn chuẩn bị bài tập, bộ kiểm thử và nội dung học. Quản trị viên quản lý tài khoản và phân quyền. Người vận hành phụ trách máy chấm và hàng đợi.
+KTDOJ có hai vai trò tài khoản là người dùng và quản trị viên. Người dùng luyện tập, thi và đọc tài liệu. Quản trị viên quản lý tài khoản, phân quyền và đăng hoặc xóa tài liệu. Việc biên soạn đề và vận hành máy chấm phụ thuộc vào quyền được giao.
 
 ---
 

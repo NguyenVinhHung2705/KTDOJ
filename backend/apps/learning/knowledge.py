@@ -14,13 +14,13 @@ EXTENSIONS = {'.pdf', '.txt', '.md', '.docx', '.xlsx', '.pptx', '.zip'}
 
 
 def can_share(user):
-    return user.is_authenticated and user.is_active and (user.is_superuser or user.groups.filter(name__iexact='teacher').exists())
+    return user.is_authenticated and user.is_active and user.is_superuser
 
 
-def info(post, user, allowed):
+def info(post, allowed):
     return {'id': post.pk, 'title': post.title, 'content': post.content,
             'author': post.author.username, 'created': post.created.isoformat(),
-            'filename': post.filename, 'can_delete': allowed and (user.is_superuser or post.author_id == user.pk)}
+            'filename': post.filename, 'can_delete': allowed}
 
 
 @endpoint(['GET', 'POST'], public=True)
@@ -32,9 +32,9 @@ def posts(request):
         if query:
             from django.db.models import Q
             rows = rows.filter(Q(title__icontains=query) | Q(content__icontains=query))
-        return {'can_share': allowed, 'posts': [info(p, request.user, allowed) for p in rows[:100]]}
+        return {'can_share': allowed, 'posts': [info(p, allowed) for p in rows[:100]]}
     if not allowed:
-        fail('Chỉ admin và teacher được chia sẻ kiến thức.', 403)
+        fail('Chỉ quản trị viên được đăng bài chia sẻ.', 403)
     title = text(request.data, 'title', 200)
     content = text(request.data, 'content', 30000, required=False)
     upload = request.FILES.get('file')
@@ -51,7 +51,7 @@ def posts(request):
     if not content and not data:
         fail('Hãy viết nội dung hoặc đính kèm tài liệu.')
     post = KnowledgePost.objects.create(author=request.user, title=title, content=content, filename=filename, attachment=data)
-    return info(post, request.user, allowed)
+    return info(post, allowed)
 
 
 @endpoint(public=True)
@@ -81,9 +81,9 @@ def download(request, pk, preview=False):
 
 @endpoint(['POST'])
 def remove(request, pk):
-    post = get_object_or_404(KnowledgePost, pk=pk)
-    if not info(post, request.user, can_share(request.user))['can_delete']:
-        fail('Bạn không có quyền xóa bài chia sẻ này.', 403)
+    if not can_share(request.user):
+        fail('Chỉ quản trị viên được xóa bài chia sẻ.', 403)
+    post = get_object_or_404(KnowledgePost.objects.only('id'), pk=pk)
     post.delete()
     return {'deleted': True}
 

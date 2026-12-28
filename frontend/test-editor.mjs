@@ -37,8 +37,9 @@ try {
   const done=()=>dialog.getByRole('button',{name:'Xong'}).click()
   const lang=page.getByLabel('Ngôn ngữ',{exact:true})
   const selectLanguage=async code=>{
-    page.once('dialog',d=>d.accept())
+
     await lang.selectOption(code)
+    if(await lang.inputValue()!==code)await page.getByRole('alertdialog').getByRole('button',{name:'Xác nhận'}).click()
     await cm.waitFor()
   }
   const press=key=>page.keyboard.press(key)
@@ -78,8 +79,6 @@ try {
   const body=manager.getByLabel('Nội dung snippet')
   const saveSnippet=()=>manager.getByRole('button',{name:'Lưu snippet'}).click()
   const snippetButton=name=>manager.getByRole('button',{name,exact:true})
-  const accept=d=>d.accept()
-  page.on('dialog',accept)
   await page.goto(origin+'/#/problem/dialects')
   await cm.waitFor()
   assert.equal(await lang.inputValue(),'CPP17')
@@ -105,6 +104,7 @@ try {
   ]
   for(const [code,,starter,prefix,builtin,declaration,comment] of fixtures){
     await lang.selectOption(code)
+    if(await lang.inputValue()!==code)await page.getByRole('alertdialog').getByRole('button',{name:'Xác nhận'}).click()
     await cm.waitFor()
     assert.ok((await source()).includes(starter),code+' template')
     await page.getByText('Spaces: 4').waitFor()
@@ -132,6 +132,7 @@ try {
     await page.locator('.sd-code input[type=file]').setInputFiles({
       name:'solution.'+ext,mimeType:'text/plain',buffer:Buffer.from(declaration+'123'),
     })
+    await page.getByRole('alertdialog').getByRole('button',{name:'Xác nhận'}).click()
     await page.waitForFunction(id=>document.querySelector('.sd-code select').value===id,code)
     await cm.waitFor()
     assert.equal(await source(),declaration+'123')
@@ -140,9 +141,9 @@ try {
   await cm.waitFor()
   assert.equal(await lang.inputValue(),'PAS')
   await lang.selectOption('JAVA')
+  await page.getByRole('alertdialog').getByRole('button',{name:'Xác nhận'}).click()
   await cm.waitFor()
   assert.equal(await source(),fixtures[1][5]+'123')
-  page.off('dialog',accept)
   await page.goto(origin+'/#/problem/sample')
   await cm.waitFor()
   console.log('PASS four new modes, completions, snippets, files and independent drafts')
@@ -173,8 +174,8 @@ try {
   await body.fill('duplicate')
   await saveSnippet()
   await manager.getByText(/Từ khóa đã có/).waitFor()
-  page.once('dialog',d=>d.accept())
   await snippetButton('docnhanh').click()
+  await page.getByRole('alertdialog').getByRole('button',{name:'Xác nhận'}).click()
   assert.equal(await body.inputValue(),literal)
   await body.fill(fast)
   await screenshot('snippets')
@@ -194,8 +195,8 @@ try {
   assert.equal(await source(),'custom_for();')
   await openSnippets()
   await snippetButton('for').click()
-  page.once('dialog',d=>d.accept())
   await snippetButton('Xóa').click()
+  await page.getByRole('alertdialog').getByRole('button',{name:'Xác nhận'}).click()
   assert.equal(await snippetButton('for').count(),0)
   await trigger.fill('quick read')
   await body.fill('cin >> n;')
@@ -354,7 +355,10 @@ try {
     assert.ok(bounds.x>=-1&&bounds.x+bounds.width<=width+1,JSON.stringify(bounds))
     const list=await popup.locator('ul').boundingBox(),info=await popup.locator('.cm-completionInfo').boundingBox()
     assert.ok(info.x+info.width<=list.x+1||info.x>=list.x+list.width-1||info.y>=list.y+list.height-1)
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    const layout=await page.evaluate(()=>({width:innerWidth,actual:document.documentElement.scrollWidth,
+      overflow:Array.from(document.querySelectorAll('body *')).filter(el=>el.getBoundingClientRect().right>innerWidth)
+        .slice(0,6).map(el=>[el.tagName,el.className,el.getBoundingClientRect().right])}))
+    assert.ok(layout.actual<=layout.width,JSON.stringify(layout))
     await press('Escape')
     if(width===320){
       await openSnippets()
@@ -367,8 +371,9 @@ try {
   await page.setViewportSize({width:1366,height:800})
   const large='# test padding\n'.repeat(4367)+'items = []\nitems'
   const start=Date.now()
-  page.once('dialog',d=>d.accept())
+
   await page.locator('.sd-code input[type=file]').setInputFiles({name:'large.py',mimeType:'text/plain',buffer:Buffer.from(large)})
+  await page.getByRole('alertdialog').getByRole('button',{name:'Xác nhận'}).click()
   await page.getByText('large.py',{exact:true}).waitFor()
   await cm.focus()
   await press('Control+End')
@@ -424,8 +429,8 @@ try {
   await saveSnippet()
   await manager.getByText(/Không lưu được trên trình duyệt/).waitFor()
   assert.equal(await body.inputValue(),'cout << 123;')
-  page.once('dialog',d=>d.accept())
   await snippetButton('Đóng').click()
+  await page.getByRole('alertdialog').getByRole('button',{name:'Xác nhận'}).click()
   owner=0
   await page.reload()
   await cm.waitFor()

@@ -1,3 +1,5 @@
+import {Button as UiButton} from '@/components/ui/button'
+import {Input as UiInput} from '@/components/ui/input'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AlarmClock, ChevronDown, Pause, Play, RotateCcw, Timer, X } from 'lucide-react'
 import './ChallengeClock.css'
@@ -103,41 +105,41 @@ export default function ChallengeClock({scope}:{scope:string}){
   const Icon=countdown?AlarmClock:Timer
   return <div className={'sd-clock'+(done?' is-done':running?' is-running':'')} ref={box}>
     <div className="sc-strip">
-      {active&&!done&&<button type="button" aria-label={running?'Tạm dừng đồng hồ':'Tiếp tục đồng hồ'}
-        onClick={()=>running?pause():save({...clock,started:Date.now()})}>{running?<Pause size={14}/>:<Play size={14}/>}</button>}
-      <button className="sc-toggle" ref={toggle} aria-label="Đồng hồ cá nhân" title="Đồng hồ cá nhân"
+      {active&&!done&&<UiButton variant="embedded" size="embedded" type="button" aria-label={running?'Tạm dừng đồng hồ':'Tiếp tục đồng hồ'}
+        onClick={()=>running?pause():save({...clock,started:Date.now()})}>{running?<Pause size={14}/>:<Play size={14}/>}</UiButton>}
+      <UiButton variant="embedded" size="embedded" className="sc-toggle" ref={toggle} aria-label="Đồng hồ cá nhân" title="Đồng hồ cá nhân"
         aria-expanded={open} aria-haspopup="dialog" onClick={toggleMenu}>
         <Icon size={17}/><time role="timer" aria-label={countdown?'Đếm ngược':'Bấm giờ'}>{display}</time><ChevronDown size={13}/>
-      </button>
-      {active&&<button aria-label="Đặt lại đồng hồ" title="Đặt lại" onClick={reset}><RotateCcw size={14}/></button>}
+      </UiButton>
+      {active&&<UiButton variant="embedded" size="embedded" aria-label="Đặt lại đồng hồ" title="Đặt lại" onClick={reset}><RotateCcw size={14}/></UiButton>}
     </div>
     {open&&<form className="sc-menu" role="dialog" aria-label="Chọn chế độ đồng hồ" onSubmit={start}>
       {done&&<small role="status">Hết giờ thử thách</small>}
       <div className="sc-modes">
-        <button type="button" aria-pressed={mode==='stopwatch'} onClick={()=>choose('stopwatch')}><Timer/>Stopwatch</button>
-        <button type="button" aria-pressed={mode==='timer'} onClick={()=>choose('timer')}><AlarmClock/>Timer</button>
+        <UiButton variant="embedded" size="embedded" type="button" aria-pressed={mode==='stopwatch'} onClick={()=>choose('stopwatch')}><Timer/>Stopwatch</UiButton>
+        <UiButton variant="embedded" size="embedded" type="button" aria-pressed={mode==='timer'} onClick={()=>choose('timer')}><AlarmClock/>Timer</UiButton>
       </div>
       {mode==='timer'&&<>
         <div className="sc-duration">
           {['Giờ','Phút','Giây'].map((label,i)=><label key={label}>{label}
-            <input type="text" inputMode="numeric" maxLength={2} value={fields[i]} onFocus={e=>e.target.select()}
+            <UiInput type="text" inputMode="numeric" maxLength={2} value={fields[i]} onFocus={e=>e.target.select()}
               onChange={e=>{const value=e.target.value;if(/^\d{0,2}$/.test(value))edit(fields.map((s,k)=>k===i?value:s))}}
               onBlur={()=>edit(fields.map((s,k)=>k===i?pad(Number(s)):s))}/>
           </label>)}
         </div>
-        <div className="sc-presets">{[5,15,25,45].map(m=><button type="button" key={m}
-          aria-pressed={duration===m*60} onClick={()=>edit(parts(m*60))}>{m} phút</button>)}</div>
+        <div className="sc-presets">{[5,15,25,45].map(m=><UiButton variant="embedded" size="embedded" type="button" key={m}
+          aria-pressed={duration===m*60} onClick={()=>edit(parts(m*60))}>{m} phút</UiButton>)}</div>
         {!valid&&<small role="alert">Nhập từ 00:00:01 đến 99:59:59. Phút và giây tối đa là 59.</small>}
       </>}
       {active&&!done&&!same&&<small>Bắt đầu mới sẽ thay thế lượt đang tính.</small>}
-      <button className="sc-start" type="submit" disabled={mode==='timer'&&!valid}>
+      <UiButton variant="embedded" size="embedded" className="sc-start" type="submit" disabled={mode==='timer'&&!valid}>
         {same&&running?<Pause size={15}/>:<Play size={15}/>}{action}
-      </button>
-      {active&&<button type="button" className="sc-reset" onClick={reset}><RotateCcw size={14}/>Đặt lại</button>}
+      </UiButton>
+      {active&&<UiButton variant="embedded" size="embedded" type="button" className="sc-reset" onClick={reset}><RotateCcw size={14}/>Đặt lại</UiButton>}
     </form>}
     {done&&!open&&<div role="status" className="sc-notice">
       <AlarmClock size={18}/>Hết giờ thử thách
-      <button aria-label="Đóng thông báo hết giờ" onClick={reset}><X size={16}/></button>
+      <UiButton variant="embedded" size="embedded" aria-label="Đóng thông báo hết giờ" onClick={reset}><X size={16}/></UiButton>
     </div>}
   </div>
 }

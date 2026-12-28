@@ -1,3 +1,6 @@
+import {Button as UiButton} from '@/components/ui/button'
+import {Input as UiInput} from '@/components/ui/input'
+import { Pending } from '../Feedback'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Check, ChevronDown, Copy, ListFilter, RotateCcw, Search, Shuffle } from 'lucide-react'
 import { api, useApi } from '../api/client'
@@ -25,11 +28,12 @@ function Directory({items,entry}:{items:Entry[];entry:Entry}){
     if(a&&a.offsetParent)a.parentElement!.parentElement!.scrollTop=a.offsetTop-80
   },[entry,expanded])
   return <aside className="lib-nav">
-    <button className="lib-toggle" aria-expanded={expanded} onClick={()=>show(!expanded)}><ListFilter size={17}/> Danh mục thuật toán ({items.length}) <ChevronDown size={16}/></button>
-    <div className="lib-menu" data-open={expanded}>
-      <label><Search size={16}/><input type="search" placeholder="Tìm thuật toán…" aria-label="Tìm thuật toán" value={term} onChange={e=>search(e.target.value)}/></label>
+    <UiButton variant="embedded" size="embedded" className="lib-toggle" aria-controls="algorithm-directory" aria-expanded={expanded} onClick={()=>show(!expanded)}><ListFilter size={17}/> Danh mục thuật toán ({items.length}) <ChevronDown size={16}/></UiButton>
+    <div className="lib-menu" id="algorithm-directory" data-open={expanded}>
+      <label><Search size={16}/><UiInput type="search" placeholder="Tìm thuật toán…" aria-label="Tìm thuật toán" value={term} onChange={e=>search(e.target.value)}/></label>
       <nav aria-label="Thuật toán">
-        {!groups.length&&<p className="inner">Không có kết quả.</p>}
+        {!groups.length&&<div className="inner stack"><p role="status">Không có kết quả.</p>
+          <UiButton variant="outline" size="default" className="btn" onClick={()=>search('')}>Xóa tìm kiếm</UiButton></div>}
         {groups.map(group=>{
           const rows=filtered.filter(x=>x.group===group)
           return <details key={group} open={!!term||group===entry.group}>
@@ -46,7 +50,7 @@ function Directory({items,entry}:{items:Entry[];entry:Entry}){
 function Practice({codes}:{codes:string[]}){
   const {data,error,reload}=useApi<{items:{code:string; title:string}[]}>('problems')
   const rows=data?.items.filter(p=>codes.includes(p.code))
-  if(error)return <button className="link" onClick={reload}>Thử tải lại bài tập</button>
+  if(error)return <UiButton variant="link" size="default" className="link" onClick={reload}>Thử tải lại bài tập</UiButton>
   if(!rows)return <>Đang tìm bài tập…</>
   return rows.length?<div className="row">{rows.map(p=><a className="link" href={'#/problem/'+p.code} key={p.code}>{p.title} →</a>)}</div>:<>Chưa có bài tập phù hợp trong kho.</>
 }
@@ -122,8 +126,8 @@ function Workbench({run,id,playing,lang,setLang}:{run:Run;id:number;playing:bool
   function setWidth(n:number){resize(Math.round(Math.max(35,Math.min(65,n))))}
   return <>
     <div className="lib-mobile tabs">
-      <button className={!source?'active':''} onClick={()=>showSource(false)}>Mô phỏng</button>
-      <button className={source?'active':''} onClick={()=>showSource(true)}>Mã nguồn</button>
+      <UiButton variant="embedded" size="embedded" className={!source?'active':''} onClick={()=>showSource(false)}>Mô phỏng</UiButton>
+      <UiButton variant="embedded" size="embedded" className={source?'active':''} onClick={()=>showSource(true)}>Mã nguồn</UiButton>
     </div>
     <div className="lib-split" ref={split} data-code={source} style={{'--split':ratio+'%'} as CSSProperties}>
       <section className="lib-stage">
@@ -145,8 +149,8 @@ function Workbench({run,id,playing,lang,setLang}:{run:Run;id:number;playing:bool
           e.preventDefault();setWidth(ratio+(e.key==='ArrowLeft'?-2:2))}}}/>
       <section className="lib-code">
         <div className="row between"><div className="vz-switch">{(['cpp','py'] as const).map(l=>
-          <button key={l} aria-pressed={lang===l} onClick={()=>{setLang(l);player.setNotice('');copyStatus('')}}>{l==='cpp'?'C++17':'Python'}</button>)}</div>
-          <button className="link" onClick={copy}>{copied==='Đã chép'?<Check size={16}/>:<Copy size={16}/>} {copied||'Sao chép'}</button></div>
+          <UiButton variant="embedded" size="embedded" key={l} aria-pressed={lang===l} onClick={()=>{setLang(l);player.setNotice('');copyStatus('')}}>{l==='cpp'?'C++17':'Python'}</UiButton>)}</div>
+          <UiButton variant="link" size="default" className="link" onClick={copy}>{copied==='Đã chép'?<Check size={16}/>:<Copy size={16}/>} {copied||'Sao chép'}</UiButton></div>
         <Source player={player} code={run[lang]} lines={[...mapping.values()]}/>
       </section>
     </div>
@@ -187,7 +191,7 @@ function Lesson({entry}:{entry:Entry}){
   return <div className="lib-main">
     <div className="lib-head"><div><small>{entry.group}</small><h2>{entry.title} <span>{entry.en}</span></h2></div>
       <div className="row">{['Giới thiệu','Độ phức tạp','Luyện tập'].map(name=>
-        <button key={name} aria-expanded={section===name} onClick={()=>choose(name===section?'':name)}>{name}</button>)}</div>
+        <UiButton variant="embedded" size="embedded" key={name} aria-expanded={section===name} onClick={()=>choose(name===section?'':name)}>{name}</UiButton>)}</div>
     </div>
     {run&&section&&<div className="lib-details">{section==='Giới thiệu'?<>
       <p>{run.intro}</p><p><b>Đầu vào </b>{run.rule}</p><p><b>Ví dụ hiện tại </b>{run.input.join(' ')} → {run.result||'∅'}</p>
@@ -195,13 +199,13 @@ function Lesson({entry}:{entry:Entry}){
     {run&&<form className="lib-form" onSubmit={e=>{e.preventDefault();void load('custom')}}>
       <label htmlFor="lib-input">{run.rule} {entry.id>=29&&entry.id<=37&&([34,35,37].includes(entry.id)?'Có thể nhập trực tiếp ababa|aba.':'Có thể nhập trực tiếp chữ a–z.')}</label>
       <div className="row">
-        <input id="lib-input" className="grow" aria-label="Dữ liệu mô phỏng" value={input} maxLength={150} disabled={busy} onChange={e=>{edit(e.target.value);warn('')}}/>
-        <button disabled={busy} className="btn primary">Áp dụng</button>
-        <button type="button" disabled={busy} className="btn" onClick={()=>load('random')} title="Dữ liệu ngẫu nhiên" aria-label="Dữ liệu ngẫu nhiên"><Shuffle size={16}/></button>
-        <button type="button" disabled={busy} className="btn" onClick={()=>load('sample')} title="Dữ liệu mẫu" aria-label="Dữ liệu mẫu"><RotateCcw size={16}/></button>
+        <UiInput id="lib-input" className="grow" aria-label="Dữ liệu mô phỏng" value={input} maxLength={150} disabled={busy} onChange={e=>{edit(e.target.value);warn('')}}/>
+        <UiButton variant="default" size="default" disabled={busy} className="btn primary">Áp dụng</UiButton>
+        <UiButton variant="outline" size="default" type="button" disabled={busy} className="btn" onClick={()=>load('random')} title="Dữ liệu ngẫu nhiên" aria-label="Dữ liệu ngẫu nhiên"><Shuffle size={16}/></UiButton>
+        <UiButton variant="outline" size="default" type="button" disabled={busy} className="btn" onClick={()=>load('sample')} title="Dữ liệu mẫu" aria-label="Dữ liệu mẫu"><RotateCcw size={16}/></UiButton>
       </div>
     </form>}
-    {error&&<div role="alert" className="error">{error} {!run&&<button onClick={()=>load('sample')}>Thử lại</button>}</div>}
+    {error&&<div role="alert" className="error">{error} {!run&&<UiButton variant="embedded" size="embedded" onClick={()=>load('sample')}>Thử lại</UiButton>}</div>}
     {busy&&<div role="status" className="notice">Đang tạo mô phỏng…</div>}
     {dirty&&<div className="notice">Chưa áp dụng thay đổi. Mô phỏng bên dưới vẫn dùng dữ liệu trước.</div>}
     {run&&<Workbench lang={lang} setLang={setLang} key={version} run={run} id={entry.id} playing={!busy&&!dirty}/>}
@@ -210,8 +214,7 @@ function Lesson({entry}:{entry:Entry}){
 
 export default function Library({slug}:{slug:string}){
   const {data,error,reload}=useApi<{items:Entry[]}>('visualization/algorithms')
-  if(error)return <div className="error">{error} <button onClick={reload}>Thử lại</button></div>
-  if(!data)return <div className="empty">Đang tải danh mục…</div>
+  if(error||!data)return <Pending error={error} retry={reload} label="Đang tải danh mục…"/>
   const entry=data.items.find(e=>e.slug===slug)
   if(!entry)return <a className="link" href="#/visualize">Không tìm thấy thuật toán. Về danh mục</a>
   return <div className="library"><Directory items={data.items} entry={entry}/><Lesson key={slug} entry={entry}/></div>

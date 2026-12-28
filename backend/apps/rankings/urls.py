@@ -123,10 +123,18 @@ def practice_activity(rows):
 def profile_standing(user, data, ratings):
     """Use the same participants and competition ranks as the rankings page."""
     members = set(User.objects.filter(is_active=True, is_staff=False).values_list("pk", flat=True))
-    solved = dict(public_results().filter(
+    by_level = public_results().filter(
         current__state="D", current__verdict="AC", current__points__isnull=False,
         user__is_active=True, user__is_staff=False,
-    ).values_list("user_id").annotate(n=Count("problem_id", distinct=True)))
+    ).values_list("user_id", "problem__difficulty").annotate(n=Count("problem_id", distinct=True))
+    solved, tied_or_ahead = Counter(), Counter()
+    difficulties = data["difficulties"]
+    for uid, level, n in by_level.iterator():
+        if uid not in members:
+            continue
+        solved[uid] += n
+        if uid != user.pk and n >= difficulties[level]:
+            tied_or_ahead[level] += 1
     counts = Counter(solved.values())
     if len(members) > len(solved):
         counts[0] = len(members) - len(solved)
@@ -137,8 +145,24 @@ def profile_standing(user, data, ratings):
             return None
         return 1 + sum(n for score, n in distribution.items() if score > value)
 
+    totals = dict(Problem.objects.filter(status="public").values_list("difficulty").annotate(total=Count("id")))
+    # Staff profiles can compare with learners without entering the leaderboard.
+    peers = len(members) - int(user.pk in members)
+
+    def beats(level):
+        if not peers or not totals.get(level):
+            return None
+        # People without an AC have no aggregate row. Only a positive count beats them.
+        if not difficulties[level]:
+            return 0
+        return round(100 * (peers - tied_or_ahead[level]) / peers, 2)
+
+    practice = [
+        {"level": level, "solved": difficulties[level], "total": totals.get(level, 0), "beats": beats(level)}
+        for level, _ in Problem._meta.get_field("difficulty").choices
+    ]
     return dict(solved_rank=rank(counts, data["solved"]), rating_rank=rank(rated, data["rating"]),
-                distribution=rated if data["rating"] is not None else counts)
+                distribution=rated if data["rating"] is not None else counts, practice=practice)
 
 
 def individual_rows():
@@ -227,18 +251,13 @@ def profile(request, username):
     data["avatar_url"] = Avatar.url_for(u.avatar_version)
     data.update(practice_activity(rows))
     data.update(profile_standing(u, data, ratings))
+    del data["difficulties"]
     data["joined"] = timezone.localdate(u.date_joined).replace(day=1)
     # Leave comment text and source code to the existing permission-checked endpoints.
     comments = Comment.objects.filter(author=u, hidden=False, problem__status="public")
     data["comment_count"] = comments.count()
     data["comments"] = list(comments.order_by("-created", "-pk").values(
         "id", "problem__code", "problem__title", "created")[:20])
-    totals = dict(Problem.objects.filter(status="public").values_list("difficulty").annotate(total=Count("id")))
-    solved = data.pop("difficulties")
-    data["practice"] = [
-        {"level": level, "solved": solved[level], "total": totals.get(level, 0)}
-        for level, _ in Problem._meta.get_field("difficulty").choices
-    ]
     return data
 
 

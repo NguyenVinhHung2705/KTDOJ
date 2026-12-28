@@ -9,7 +9,7 @@ const origin='http://127.0.0.1:8080'
 const screenshots=process.argv.includes('--screenshots')?await mkdtemp(join(tmpdir(),'ktdoj-profile-')):null
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true})
 try{
-  const page=await browser.newPage({viewport:{width:1900,height:940},colorScheme:'light'})
+  const page=await browser.newPage({viewport:{width:1900,height:940},colorScheme:'light',hasTouch:true})
   page.setDefaultTimeout(5500)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
@@ -54,7 +54,7 @@ try{
     solved:546,attempting:26,total:1130,ac:621,partial:17,pp:1536.715,solved_rank:12,rating:1337,level:'Pupil',rating_rank:42,history,
     distribution:Object.fromEntries([1,1,4,7,15,21,30,45,57,48,39,30,24,16,12,10,6,5,4,3,2,2,1,1].map((n,i)=>[1000+i*85,n])),
     topics:{'Số học':212,'Quy hoạch động':184,'Đồ thị':150},languages:{CPP17:482,PY3:89},streak:12,longest_streak:149,
-    practice:[{level:'Dễ',solved:411,total:982},{level:'Trung bình',solved:130,total:2166},{level:'Khó',solved:5,total:1004}],
+    practice:[{level:'Dễ',solved:411,total:982,beats:99.72},{level:'Trung bình',solved:130,total:2166,beats:56.5},{level:'Khó',solved:5,total:1004,beats:0}],
     recent_ac:items,recent_attempts:[{...items[2],verdict:'WA'}],recent_shared:[items[1]],comment_count:1,
     comments:[{id:1,created:items[0].created,problem__title:'Đếm đường đi',problem__code:'dem'}],
     breakdown:items.map((item,i)=>({...item,points:100,weight:0.98514**i})),
@@ -86,7 +86,7 @@ try{
     if(path===user.avatar_url)return route.fulfill({body:avatar,contentType:'image/png'})
     if(path==='/api/profile/'+username+'/')return reply(empty?
       {...profile,rating:null,rating_rank:null,solved:0,solved_rank:1,distribution:{0:4},level:null,history:[],today:'2026-01-01',
-        activity:{},days:{},longest_streak:0,streak:0,topics:{},languages:{},attempting:0,practice:profile.practice.map(x=>({...x,solved:0})),
+        activity:{},days:{},longest_streak:0,streak:0,topics:{},languages:{},attempting:0,practice:profile.practice.map(x=>({...x,solved:0,beats:null})),
         name:'',bio:'',total:0,partial:0,ac:0,pp:0,comment_count:0,comments:[],breakdown:[],recent_ac:[],recent_shared:[],recent_attempts:[]}:profile)
     if(path==='/api/problems/')return reply({labels:[],items:[]})
     return reply({items:[]})
@@ -98,11 +98,36 @@ try{
   assert.equal(await page.locator('.pf-bars .pf-highlight').count(),1)
   assert.equal(await page.locator('.pf-dial strong').innerText(),'546')
   await screen(1900,'light')
-  await button('Giao diện tối').click()
+  const levels=page.locator('.pf-levels button')
+  const dial=page.locator('.pf-dial')
+  const comparison=dial.locator('.pf-comparison')
+  const checkLevel=async (index,percentage)=>{
+    await levels.nth(index).hover()
+    assert.equal(await comparison.textContent(),'Vượt qua'+percentage+'%')
+    assert.equal(await levels.nth(index).getAttribute('aria-pressed'),'true')
+    assert.equal(await dial.locator('.pf-progress[opacity="1"]').count(),percentage==='0.00'?0:1)
+    assert.equal(await dial.locator(':scope > small').textContent(),'26 đang làm')
+  }
+  await checkLevel(0,'99.72')
+  if(screenshots)await page.locator('.pf-practice').screenshot({path:join(screenshots,'easy.png'),animations:'disabled'})
+  await checkLevel(1,'56.50')
+  await checkLevel(2,'0.00')
+  await dial.hover()
+  assert.equal(await dial.locator('strong').innerText(),'546')
+  await levels.first().focus()
+  await page.keyboard.press('Tab')
+  assert.equal(await comparison.textContent(),'Vượt qua56.50%')
+  await page.keyboard.press('Escape')
+  assert.equal(await comparison.count(),0)
+  await button('Giao diện').click()
+  await page.getByRole('menuitemradio',{name:'Tối'}).click()
   await page.reload()
-  await button('Giao diện sáng').waitFor()
+  await page.locator('html.dark').waitFor({state:'attached'})
   await page.locator('.pf-person').waitFor()
   await screen(1900,'dark')
+  await checkLevel(1,'56.50')
+  if(screenshots)await page.locator('.pf-practice').screenshot({path:join(screenshots,'medium-dark.png'),animations:'disabled'})
+  await dial.hover()
   await button('Xem tất cả huy hiệu').click()
   await page.getByRole('dialog',{name:'Bộ sưu tập huy hiệu'}).waitFor()
   await button('Đóng').click()
@@ -123,6 +148,11 @@ try{
   assert.equal(await link('Đếm đường đi').getAttribute('href'),'#/problem/dem?discussion=1')
   await button('AC gần đây').click()
   for(const w of [1440,1366,1201,1190,1024,981,980,875,820,681,650,390,320])await screen(w,[1366,1024,390].includes(w)?'profile-'+w:null)
+  await levels.first().tap()
+  assert.equal(await comparison.textContent(),'Vượt qua99.72%')
+  if(screenshots)await page.locator('.pf-practice').screenshot({path:join(screenshots,'easy-mobile.png'),animations:'disabled'})
+  await levels.first().tap()
+  assert.equal(await comparison.count(),0)
   await page.waitForFunction(()=>document.querySelector('[data-today]').getBoundingClientRect().right<=innerWidth)
   const edit=button('Đổi ảnh đại diện')
   const file=page.locator('.avatar-dialog input[type=file]')
@@ -184,6 +214,7 @@ try{
   await page.goto(origin+'/?demo=1#/profile/'+username)
   await edit.waitFor()
   await screen(1366)
+  await page.locator('.site-head .identity').click()
   await link('Bài đã lưu').click()
   await page.locator('.catalog').waitFor()
   assert.equal(await page.locator('.pf-page').count(),0)
@@ -195,14 +226,18 @@ try{
   assert.equal(await edit.count(),0)
   await page.getByText('Chưa có bài luyện tập đạt AC.').waitFor()
   await link('Xem cuộc thi').waitFor()
-  await button('Giao diện sáng').click()
+  await button('Giao diện').click()
+  await page.getByRole('menuitemradio',{name:'Sáng'}).click()
   await screen(1366,'empty')
+  await levels.first().hover()
+  assert.equal(await comparison.textContent(),'Chưa đủ dữ liệu')
+  await dial.hover()
   await page.getByLabel('Năm hoạt động').selectOption('2026')
   assert.equal(await page.locator('.pf-future').count(),364)
   assert.ok((await page.locator('[data-today]').boundingBox()).width<14)
   await screen(320)
   assert.deepEqual(errors,[])
-  console.log('PASS profile themes, owner and guest, achievements, rating, AC, tabs, leap year, empty and mobile')
+  console.log('PASS profile themes, difficulty comparison by hover, keyboard and touch, owner and guest, achievements, rating, AC, tabs, leap year, empty and mobile')
 }finally{
   await browser.close()
 }

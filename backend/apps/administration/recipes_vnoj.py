@@ -3,6 +3,8 @@ from functools import lru_cache
 from itertools import accumulate, combinations
 
 DP = "Quy hoạch động"
+SUPPORTED = frozenset("vsteps qbmax nktick nklineup bonus nkseq qbstr v8org qbschool qbgame "
+                      "vr_counting_table vr_counting_paths vr_counting_rec3 vnoicup26_r2_a".split())
 
 
 def line(a):
@@ -13,6 +15,9 @@ def vietnamese(code, r, add):
     def solution(py, cpp, slug="", topic=DP):
         return topic, slug, "", "", "", "", py, cpp
 
+    if code.startswith("vr_counting_"):
+        from .counting import counting
+        return counting(code, r, add, solution)
     if code == "vsteps":
         for n in [1, 2, 100000, *range(3, 24)]:
             bad = set(r.sample(range(2, n+1), r.randrange(n))) if n < 100 else set()

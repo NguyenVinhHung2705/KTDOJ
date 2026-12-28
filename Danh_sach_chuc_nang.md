@@ -1,6 +1,10 @@
 # Đặc tả chức năng hệ thống luyện tập thuật toán
 
+Giao diện KTDOJ dùng shadcn/ui, hỗ trợ sáng, tối và theo hệ thống. Ctrl+K hoặc ⌘K mở tìm kiếm trang, bài tập, cuộc thi công khai và người dùng. Khu vực [quản trị React](docs/quan-tri.md) dùng thanh bên thu gọn, phân biệt User và Admin, giữ quyền nghiệp vụ theo tài khoản và nhóm.
+
 ## 1. Giới thiệu
+
+Để đối chiếu 70 ca sử dụng với bản chạy cục bộ, xem [kiến trúc](docs/architecture.md), [hướng dẫn quản trị](docs/quan-tri.md) và [kịch bản nghiệm thu](docs/demo.md). Bản demo có thêm tài liệu do quản trị viên chia sẻ, ảnh đại diện, bảng người dùng và thi riêng qua liên kết. Các mục bổ sung này giữ nguyên mã UC và tiêu chí gốc.
 
 Hệ thống phục vụ sinh viên học cấu trúc dữ liệu và giải thuật, người mới luyện thuật toán, cùng sinh viên/đội luyện ICPC. Giá trị dự kiến là kết hợp luyện bài, quan sát thực thi và theo dõi học tập. Nhu cầu thực tế và đơn vị sử dụng vẫn cần khảo sát (C-01); chưa coi đây là kết quả đã kiểm chứng.
 
@@ -14,13 +18,15 @@ UC là mã ca sử dụng, BR là quy tắc nghiệp vụ, NT là tiêu chí ngh
 
 ## 2. Tác nhân và ma trận quyền
 
+Hai vai trò tài khoản là người dùng và quản trị viên. Các tác nhân trong bảng mô tả nhiệm vụ của từng người hoặc dịch vụ trong mỗi ca sử dụng.
+
 | Mã | Tác nhân | Phạm vi |
 | --- | --- | --- |
 | A-KH | Khách | Xem tài nguyên công khai, đăng ký/đăng nhập/khôi phục tài khoản |
 | A-NH | Người học | Quản lý hồ sơ riêng, chạy/nộp bài, thi, trực quan hóa, học theo lộ trình |
 | A-DT | Đội trưởng | Quyền người học; tạo, quản lý và đăng ký đội của mình |
 | A-TV | Thành viên đội | Xác nhận tham gia và nộp bài cho đội theo điều lệ |
-| A-BS | Người biên soạn/giảng viên | Quản lý bài, ca kiểm thử, cuộc thi và nội dung được phân công |
+| A-BS | Người biên soạn | Quản lý bài, ca kiểm thử, cuộc thi và nội dung được phân công |
 | A-QT | Quản trị viên | Quản lý tài khoản, quyền, nội dung và cấu hình theo quyền được cấp |
 | A-VH | Người vận hành Judge | Giám sát máy chấm, hàng đợi và chấm lại theo quyền được cấp |
 | A-JD | Judge — tác nhân phụ | Nhận công việc hợp lệ, trả trạng thái và kết quả thực thi |

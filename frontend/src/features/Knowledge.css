@@ -1,21 +1,42 @@
-.knowledge { max-width:900px; margin:0 auto; display:grid; grid-template-columns:minmax(0,1fr); gap:16px }
-.knowledge .page-head p,.knowledge-post header small {color:var(--muted);font-size:13px}
-.knowledge-form label { display:grid; gap:8px; }
-.knowledge input, .knowledge textarea { width: 100%; box-sizing: border-box; }
-.knowledge-form,.knowledge-post {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;background:var(--panel);padding:22px;border:1px solid var(--line);border-radius:var(--radius)}
-.knowledge-form .btn { justify-self: start; }
-.knowledge-post p {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
-.knowledge-post h2 { overflow-wrap: anywhere; }
-.knowledge-post .btn { max-width: 100%; overflow-wrap: anywhere; }
-.knowledge-form, .knowledge-form label { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.knowledge {max-width:960px; margin:0 auto; display:grid; grid-template-columns:minmax(0,1fr); gap:16px}
+.knowledge .page-head p {color:var(--muted); font-size:14px; text-wrap:balance}
+.knowledge-tools {display:flex; gap:12px; flex-wrap:wrap}
+.knowledge-tools .search {min-width:0}
+.knowledge-tools .btn {min-height:41px}
+.knowledge input,.knowledge textarea {width:100%; box-sizing:border-box}
+.knowledge-form,.knowledge-post {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:16px; background:var(--panel);
+  padding:22px; border:1px solid var(--line); border-radius:var(--radius)
+}
+.knowledge-form[hidden] {display:none}
+.knowledge-form label {display:grid; gap:8px; min-width:0; grid-template-columns:minmax(0,1fr)}
+.knowledge-form .btn {justify-self:start}
+.knowledge-post p {white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.8; max-width:76ch}
+.knowledge-post h2 {font-size:21px; font-weight:700; overflow-wrap:anywhere}
+.knowledge-post .btn {max-width:100%; overflow-wrap:anywhere}
 .knowledge-post .link {justify-self:end}
-.knowledge-attachment,.reader-head,.reader-tools { display:flex; align-items:center; gap:10px; }
-.knowledge-attachment { background:var(--soft); padding:10px; border-radius:10px; flex-wrap:wrap }
-.knowledge-open { flex:1 1 180px; min-width:0; display:flex; align-items:center; gap:12px; text-align:left; color:var(--ink); padding:6px }
-.knowledge-open svg { flex:none; color:var(--brand) }
-.knowledge-open span { min-width:0; overflow-wrap:anywhere; font-weight:600 }
-.knowledge-open small { display:block; color:var(--brand); margin-top:4px }
-.knowledge-open:hover span { text-decoration:underline }
+.knowledge-meta,.knowledge-meta>*,.knowledge-actions,.reader-head,.knowledge-file {display:flex; align-items:center; gap:10px}
+.knowledge-meta {margin-top:6px; flex-wrap:wrap; gap:4px 18px; font-size:13px; color:var(--muted)}
+.knowledge-meta>* {gap:6px; min-width:0; overflow-wrap:anywhere}
+.knowledge-attachment {
+  display:grid; grid-template-columns:126px minmax(0,1fr); gap:16px 26px;
+  grid-template-rows:auto auto; align-items:start
+}
+.knowledge-cover {
+  display:block; position:relative; grid-row:1/3; width:100%; aspect-ratio:3/4;
+  background:linear-gradient(90deg,var(--deep) 0 5%,#b73b42 6%,var(--brand) 9%);
+  box-shadow:inset 0 -3px #690b14, inset 0 -6px #f3dbcf, 0 3px 6px #4d13171f;
+  border-radius:3px 7px 7px 3px; overflow:hidden; text-align:left
+}
+.knowledge-cover span {position:absolute; top:13%; left:17%; font-size:19px; color:#ffffff; font-weight:700}
+.knowledge-cover svg {position:absolute; width:100%; left:0; bottom:8%; fill:var(--brand); stroke:#fff9; stroke-width:1.5}
+.knowledge-cover:hover svg {stroke:#ffffff}
+.knowledge-details {display:grid; min-width:0; gap:12px; align-self:end; grid-template-columns:minmax(0,1fr)}
+.knowledge-file {gap:6px; width:fit-content; max-width:100%; color:var(--muted); font-size:13px; text-align:left}
+.knowledge-file span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.knowledge-file:hover span {text-decoration:underline; text-underline-offset:3px}
+.knowledge-actions {flex-wrap:wrap; gap:8px}
+.knowledge-actions .btn {min-height:40px}
 .knowledge-reader { width:min(1100px,96vw); height:94dvh; max-width:100%; max-height:100%; border:1px solid var(--line); padding:0; border-radius:14px; color:var(--ink); background:var(--panel); }
 .knowledge-reader[open] { display:flex; flex-direction:column; }
 .knowledge-reader::backdrop { background:#0b1426aa }
@@ -23,22 +44,26 @@ body:has(.knowledge-reader[open]) { overflow:hidden }
 .reader-head { border-bottom:1px solid var(--line); padding:12px 16px; }
 .reader-head strong { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .reader-head .btn { flex:none }
-.reader-tools { padding:8px; justify-content:center; gap:6px; flex-wrap:wrap; font-size:14px }
-.reader-tools button,.reader-close { display:grid; place-items:center; width:34px; height:34px; border:1px solid var(--line); border-radius:7px; flex:none; color:var(--ink) }
-.reader-tools button:hover,.reader-close:hover { background:var(--soft) }
-.reader-tools button:disabled { opacity:.45 }
-.knowledge .reader-tools input { width:64px; padding:6px; text-align:center }
+.reader-close { display:grid; place-items:center; width:34px; height:34px; border:1px solid var(--line); border-radius:7px; flex:none; color:var(--ink) }
+.reader-close:hover { background:var(--soft) }
 .reader-body { flex:1; overflow:auto; scrollbar-gutter:stable; overscroll-behavior:contain; min-height:0; padding:16px; background:var(--soft) }
-.reader-body canvas { display:block; margin:auto; background:white; box-shadow:0 2px 12px #0002 }
-.reader-body pre { margin:0 auto; max-width:860px; background:var(--panel); padding:clamp(12px,3vw,32px); border-radius:8px; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--ink); font-size:16px; font-family:inherit; line-height:1.8 }
+.reader-body pre { margin:0 auto; max-width:860px; max-height:none; overflow:visible; background:var(--panel); padding:clamp(12px,3vw,32px); border-radius:8px; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--ink); font-size:16px; font-family:inherit; line-height:1.8 }
 .reader-body pre.reader-sheet { white-space:pre; overflow:auto; font-family:monospace; tab-size:16 }
 .reader-status { margin:20px; text-align:center }
 @media (max-width:600px){
-  .knowledge-post,.knowledge-form { padding:14px }
-  .knowledge-attachment {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:6px}
-  .knowledge-open {gap:8px;font-size:13px}
-  .knowledge-attachment .btn {padding-inline:8px}
-  .knowledge-reader { width:100vw; height:100dvh; border-radius:0 }
-  .reader-head,.reader-body { padding:8px }
-  .reader-tools { gap:4px }
+  .knowledge-post,.knowledge-form {padding:16px}
+  .knowledge .page-head {gap:6px}
+  .knowledge .page-head h1 {font-size:24px}
+  .knowledge-tools .btn {flex-grow:1}
+  .knowledge-attachment {grid-template-columns:76px minmax(0,1fr); gap:16px}
+  .knowledge-cover {grid-row:1}
+  .knowledge-cover span {font-size:14px}
+  .knowledge-post h2 {font-size:18px}
+  .knowledge-details {align-self:start; gap:6px}
+  .knowledge-meta,.knowledge-file {font-size:12px}
+  .knowledge-actions {grid-column:1/-1}
+  .knowledge-actions .btn {padding-inline:10px}
+  .knowledge-actions .knowledge-open {flex:auto}
+  .knowledge-reader {width:100vw; height:100dvh; border-radius:0}
+  .reader-head,.reader-body {padding:8px}
 }

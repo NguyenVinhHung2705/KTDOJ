@@ -1,3 +1,4 @@
+import {Button as UiButton} from '@/components/ui/button'
 import { useEffect, useState } from 'react'
 import { checkHealth } from '../api/health'
 
@@ -19,9 +20,9 @@ export function SystemStatus() {
   return (
     <footer>
       <p role="status" className={status}>{messages[status]}</p>
-      <button disabled={status === 'checking'} onClick={() => setStatus('checking')}>
+      <UiButton variant="embedded" size="embedded" disabled={status === 'checking'} onClick={() => setStatus('checking')}>
         Kiểm tra lại
-      </button>
+      </UiButton>
     </footer>
   )
 }

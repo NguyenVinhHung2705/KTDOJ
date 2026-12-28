@@ -1,7 +1,7 @@
 from io import BytesIO
 from os import environ
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
 from django.contrib.auth.models import User, Permission
@@ -90,6 +90,36 @@ class ImportTests(TestCase):
         self.assertEqual(len(result["samples"]), 1)
         self.assertNotIn("reference", result)
         self.assertEqual(result["credit"]["url"], URL)
+        self.assertEqual(result["credit"]["name"], "Codeforces")
+        self.assertEqual(result["credit"]["external_id"], "4A")
+        # A local edit must not replace the imported attribution.
+        Problem.objects.filter(pk=problem.pk).update(source="Bản dịch")
+        self.assertEqual(self.client.get(public).json()["credit"]["url"], URL)
+        pdf = b"".join(self.client.get(public + "pdf/").streaming_content)
+        self.assertIn(b"/URI (" + URL.encode() + b")", pdf)
+
+    def test_manual_sources_and_archive_fragments(self):
+        task = Problem.objects.create(
+            code="manual", topic=Topic.objects.get(), title="Bài tập", difficulty="Dễ",
+            statement="Bài tập", input_format="n", output_format="n", source="Sách bài tập",
+            status="public", tests=[dict(input="1", output="1", sample=True, weight=1)])
+        path = "/api/problems/manual/"
+        self.assertIsNone(self.client.get(path).json()["credit"])
+        for url, name in [
+            ("https://cses.fi/problemset/task/1068/", "CSES"),
+            ("https://judge.yosupo.jp/problem/aplusb", "Library Checker"),
+            ("https://fileserv.icpc.jp/domestic2024/contest/all_en.html#section_B", "ICPC Nhật Bản"),
+            ("https://example.org/problem?id=2&lang=vi", "example.org"),
+        ]:
+            with self.subTest(url=url):
+                Problem.objects.filter(pk=task.pk).update(source=url)
+                credit = self.client.get(path).json()["credit"]
+                self.assertEqual((credit["name"], credit["url"]), (name, url))
+                pdf = b"".join(self.client.get(path + "pdf/").streaming_content)
+                self.assertIn(b"/URI (" + url.encode() + b")", pdf)
+        for value in ("javascript:alert(1)", "https://user:password@example.org", "https://cses.fi/problemset/"):
+            Problem.objects.filter(pk=task.pk).update(source=value)
+            self.assertIsNone(self.client.get(path).json()["credit"])
 
     def test_stale_changes_and_failed_verification(self):
         self.download()
@@ -130,6 +160,55 @@ class ImportTests(TestCase):
         self.assertTrue(data["original"]["unsupported"])
         self.assertEqual(self.post(self.path, action="verify", updated=data["updated"], payload={}).status_code,400)
 
+    def test_generate_and_publish_vnoj(self):
+        url = "https://oj.vnoi.info/problem/example"
+        pk = self.post(urls=[url]).json()["results"][0]["id"]
+        self.path = f"{API}{pk}/"
+        sample = dict(input="3", output="9", sample=True, weight=1, origin="sample")
+        src = dict(title="Square", statement="Compute square", input_format="n", output_format="n²",
+                   tests=[sample], seconds=1, memory=256)
+        with patch.object(sources, "fetch", return_value=src):
+            worker.process(worker.claim())
+        payload = dict(reference="print(int(input())**2)", generator="print(2)",
+                       topic_id=Topic.objects.get(name="Nhập môn").pk)
+        args = dict(action="generate", updated=self.read()["updated"], payload=payload)
+        self.assertEqual(self.post(self.path, **args).status_code, 403)
+        admin = User.objects.create_user("boss", is_staff=True, is_superuser=True)
+        self.client.force_login(admin)
+        self.assertEqual(self.post(self.path, **args).status_code, 200)
+        with patch.object(worker, "run_code", side_effect=[
+            {"verdict":"RUN", "output":"3\n---\n2\n---\n2\n"},
+            {"verdict":"RUN", "output":"4\n"},
+            {"verdict":"WA", "cases":[]},
+        ]):
+            worker.process(worker.claim())
+        data = self.read()
+        self.assertEqual(data["counts"], {"sample":1, "generated":1})
+        self.assertEqual(self.client.get(self.path+"tests/1/").json()["output"], "4\n")
+        self.assertEqual(self.post(self.path, action="publish", updated=data["updated"], confirmed=True).status_code, 400)
+        self.post(self.path, action="verify", updated=data["updated"], payload={})
+        verified = self.run_judge("AC")
+        args = dict(action="publish", updated=verified["updated"])
+        self.client.force_login(self.staff)
+        self.assertEqual(self.post(self.path, **args, confirmed=True).status_code, 403)
+        self.client.force_login(admin)
+        self.assertEqual(self.post(self.path, **args).status_code, 400)
+        self.assertFalse(Problem.objects.exists())
+        self.assertEqual(self.post(self.path, **args, confirmed=True).json()["public_code"], "vnoj-example")
+        self.assertEqual(self.post(self.path, **args, confirmed=True).status_code, 409)
+        self.client.logout()
+        public = self.client.get("/api/problems/vnoj-example/").json()
+        self.assertEqual(public["samples"], [{"input":"3", "output":"9"}])
+        self.assertEqual(public["credit"]["url"], url)
+        self.assertEqual(public["credit"]["name"], "VNOJ")
+        self.assertEqual(public["credit"]["external_id"], "example")
+        self.assertNotIn("generator", public["credit"])
+        with patch("apps.problems.views.active_entries", return_value=[Mock()]), \
+                patch("apps.problems.views.exam_info", return_value={}):
+            locked = self.client.get("/api/problems/vnoj-example/").json()
+        self.assertTrue(locked["locked"])
+        self.assertEqual(locked["credit"], {"name":"VNOJ", "external_id":"example", "url":url})
+
     def test_lists_require_selection(self):
         self.post(urls=["https://cses.fi/problemset/"])
         with patch.object(sources, "fetch", return_value={"links":["https://cses.fi/problemset/task/1068/"]}):
@@ -139,11 +218,34 @@ class ImportTests(TestCase):
 
 
 class PilotTests(SimpleTestCase):
+    def test_cut_numbers_oracle_and_limits(self):
+        from itertools import product
+        from apps.administration.cut_numbers import oracle
+
+        def brute(a):
+            return max([0]+[sum(a[i:i+3])+brute(a[i+3:]) for i in range(len(a)-2)])
+
+        for n in range(1, 10):
+            for row in product((1, 10**9), repeat=n):
+                self.assertEqual(oracle(row), brute(row))
+        profile, cases = build("vnoj", "vnoicup26_r2_a")
+        self.assertEqual(profile["points"], 500)
+        self.assertGreaterEqual(len(cases), 20)
+        for case in cases:
+            lines = case["input"].splitlines()
+            self.assertTrue(1 <= int(lines[0]) <= 1000)
+            self.assertEqual(len(lines), 1+2*int(lines[0]))
+            self.assertLessEqual(sum(map(int, lines[1::2])), 5000)
+            for n, values in zip(lines[1::2], lines[2::2]):
+                row = list(map(int, values.split()))
+                self.assertEqual(len(row), int(n))
+                self.assertTrue(all(1 <= v <= 10**9 for v in row))
+
     def test_recipes(self):
         for provider, codes in {
             "cf":"4A 71A 231A 158A 50A 282A 263A 112A 339A 281A",
             "cses":"1068 1083 1069 1094 1617 1618 1621 1643 1634 1635",
-            "vnoj":"vsteps qbmax nklineup nktick bonus nkseq qbschool v8org qbstr qbgame",
+            "vnoj":"vsteps qbmax nklineup nktick bonus nkseq qbschool v8org qbstr qbgame vr_counting_paths vr_counting_rec3 vr_counting_table",
         }.items():
             for code in codes.split():
                 with self.subTest(code=code):

@@ -1,21 +1,29 @@
+import {Button as UiButton} from '@/components/ui/button'
 import { useEffect, useRef, useState, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BookOpen, Boxes, ChartNoAxesColumn, ChevronDown, History, LogOut,
   Menu, Route, Server, Settings, Trophy, Users, X, UserRound, PanelTop, Send,
-  Bookmark, Moon, Sun, Library } from 'lucide-react'
+  Bookmark, Library } from 'lucide-react'
 import '@fontsource/be-vietnam-pro/400.css'
 import '@fontsource/be-vietnam-pro/500.css'
 import '@fontsource/be-vietnam-pro/600.css'
 import '@fontsource/be-vietnam-pro/700.css'
+import { ThemeProvider, useTheme } from 'next-themes'
+import { GlobalTools } from './components/GlobalTools'
+import { ConfirmHost } from './components/Confirm'
+import { TooltipProvider } from './components/ui/tooltip'
+import { Toaster } from './components/ui/sonner'
+import './theme.css'
 import './styles.css'
 import './navigation.css'
-import './features/Profile.css'
+import './features/ProfileShell.css'
+import { Pending } from './Feedback'
 import { go } from './api/client'
 import { useBrowserSession } from './api/useBrowserSession'
 import Account, { AuthPage, VerificationPage } from './features/Account'
 import { Avatar } from './features/Avatar'
-import Catalog from './features/Catalog'
 
+const Catalog = lazy(() => import('./features/Catalog'))
 const Problem = lazy(() => import('./features/Problem'))
 const Contests = lazy(() => import('./features/Contests'))
 const Rankings = lazy(() => import('./features/Rankings'))
@@ -24,14 +32,13 @@ const Profile = lazy(() => import('./features/Profile'))
 const Visualize = lazy(() => import('./features/Visualize'))
 const Learn = lazy(() => import('./features/Learn'))
 const Submissions = lazy(() => import('./features/Submissions'))
-const Imports = lazy(() => import('./features/Imports'))
 const Tools = lazy(() => import('./features/Tools'))
 const Manage = lazy(() => import('./features/Manage'))
 const Knowledge = lazy(() => import('./features/Knowledge'))
 
 const pages = { knowledge:Knowledge, problems:Catalog, problem:Problem, contests:Contests, invite:Contests, teams:Contests, learn:Learn,
   visualize:Visualize, rankings:Rankings, users:UsersPage, profile:Profile, account:Account, reset:Account, submissions:Submissions,
-  submission:Submissions, status:Tools, manage:Manage, imports:Imports, proposals:Tools }
+  submission:Submissions, status:Tools, manage:Manage, imports:Manage, proposals:Tools }
 const nav = [['problems','Bài tập',BookOpen],['submissions','Bài nộp',History],['users','Người dùng',Users],['contests','Cuộc thi',Trophy],['visualize','Trực quan',Boxes],
   ['learn','Lộ trình',Route],['knowledge','Chia sẻ',Library],['rankings','Xếp hạng',ChartNoAxesColumn]] as const
 const frequent=[nav[0],nav[5],nav[3],nav[1]]
@@ -71,6 +78,9 @@ function App() {
         event.preventDefault()
         setMenu(false)
         trigger.current?.focus()
+      }else if(event.key==='Home'||event.key==='End'){
+        event.preventDefault()
+        links[event.key==='Home'?0:links.length-1]?.focus()
       }else if(event.key==='ArrowDown'||event.key==='ArrowUp'){
         event.preventDefault()
         const index=links.indexOf(document.activeElement as HTMLElement)
@@ -81,14 +91,13 @@ function App() {
     document.addEventListener('keydown',keydown)
     return ()=>{document.removeEventListener('focusin',closeOutside);document.removeEventListener('keydown',keydown)}
   },[menu])
-  const [dark,setDark]=useState(()=>{
-    try {return (localStorage.getItem('ktdoj:profile-theme')??(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark'}
-    catch {return false}
-  })
-  function toggleTheme(){
-    setDark(!dark)
-    try {localStorage.setItem('ktdoj:profile-theme',dark?'light':'dark')}catch { /* Only this visit. */ }
-  }
+  const {resolvedTheme}=useTheme()
+  const dark=resolvedTheme==='dark'
+  const tools=<GlobalTools key={user?.id} pages={[
+    ...nav.map(([url,title])=>[url,title] as const), ['status','Máy chấm'],['teams','Đội thi'],['proposals','Đề xuất bài'],
+    ...(user?([['profile/'+encodeURIComponent(user.username),'Hồ sơ của tôi'],['account','Tài khoản'],['problems?saved=1','Bài đã lưu'],['submissions?mine=1','Bài nộp của tôi']] as const):([['login','Đăng nhập'],['register','Đăng ký']] as const)),
+    ...(user?.staff?([['manage','Quản trị'],['imports','Nhập đề']] as const):[]),
+  ]}/>
   const parts = path.split('?')[0].replace(/^#\/?/,'').split('/').map(x=>{try {return decodeURIComponent(x)}catch{return x}})
   const key = (parts[0] || 'problems') as keyof typeof pages
   const Page = Object.hasOwn(pages,key) ? pages[key] : Catalog
@@ -105,6 +114,13 @@ function App() {
   useEffect(()=>{setMenu(false)},[user?.id])
   const verification = ['verify','resend'].includes(key)
   const authPage = verification || ['login','register','forgot-password'].includes(key)
+  const previousRoute=useRef(path)
+  useEffect(()=>{
+    if(previousRoute.current===path)return
+    previousRoute.current=path
+    const main=document.getElementById('main')
+    if(main&&!main.contains(document.activeElement))main.focus({preventScroll:true})
+  },[path])
   const next = parts[0]==='verify' ? 'problems' : authPage ? parts[1] : path.slice(2)
   const nextPage = next?.split(/[/?]/)[0]
   const destination = nextPage && Object.hasOwn(pages,nextPage) && nextPage!=='reset' ? next : 'problems'
@@ -116,89 +132,81 @@ function App() {
   const logout = async()=> {
     if(await signout()){ setMenu(false); go('problems') }
   }
+  const skip=<a className="skip" href="#main" onClick={e=>{e.preventDefault();document.getElementById('main')?.focus()}}>Đến nội dung</a>
+  const connection=err&&<Pending error={err} retry={refresh}/>
+  const loading=<Pending label={ready?'Đang tải trang…':'Đang kết nối KTDOJ…'}/>
   if(authPage) return <>
+    {skip}
     <header className="app-header"><div className="shell top"><Brand/>
-      <a className="link" href={'#/'+destination}>Quay lại</a></div></header>
-    <main className="auth-main">
+      <div className="tools-row">{tools}<a className="link" href={'#/'+destination}>Quay lại</a></div></div></header>
+    <main id="main" tabIndex={-1} className="auth-main">
+      {!ready&&loading}
       {ready&&(verification
         ? <VerificationPage key={path} token={parts[0]==='verify'?parts[1]:undefined} onLogin={()=>enter('login')}/>
         : !user&&<AuthPage key={path} mode={parts[0]} enter={enter} refresh={refresh} returnTo={destination}/>)}
-      {err&&<div className="error">{err} <button onClick={refresh}>Thử lại</button></div>}
+      {connection}
     </main>
   </>
   const solving = key==='problem'
   const profile = key==='profile'
-  const login = <button className="login-btn" onClick={requireLogin}>Đăng nhập</button>
+  const login = <UiButton variant="embedded" size="embedded" className="login-btn" onClick={requireLogin}>Đăng nhập</UiButton>
   const content = <>
-    <a className="skip" href="#main" onClick={e=>{e.preventDefault();document.getElementById('main')?.focus()}}>Đến nội dung</a>
+    {skip}
     {menu&&<div className="menu-bg" onClick={()=>setMenu(false)}/>}
-    <header className={solving?'app-header compact solve-header':profile?'app-header compact':'app-header site-head'}>
+    <header className={solving?'app-header compact solve-header':'app-header site-head'}>
       <div className="shell top">
       <Brand/>
-      {solving?<div id="solve-controls"/>:profile?<aside className="pf-side">
-        <Brand/>
-        <nav aria-label="Điều hướng chính">
-          {nav.map(([href,title,Icon])=>{
-            const LinkIcon=href==='knowledge'?Library:Icon
-            return <a key={href} href={'#/'+href} title={title}><LinkIcon size={18}/>{title}</a>
-          })}
-        </nav>
-        {user&&<nav aria-label="Cá nhân">
-          <strong>Cá nhân</strong>
-          <a href={'#/profile/'+encodeURIComponent(user.username)} title="Hồ sơ của tôi" aria-current={parts[1]?.toLowerCase()===user.username.toLowerCase()?'page':undefined}><UserRound size={18}/>Hồ sơ của tôi</a>
-          <a href="#/problems?saved=1" title="Bài đã lưu"><Bookmark size={18}/>Bài đã lưu</a>
-          <a href="#/submissions?mine=1" title="Bài nộp của tôi"><History size={18}/>Bài nộp của tôi</a>
-          <a href="#/teams" title="Đội của tôi"><Users size={18}/>Đội của tôi</a>
-        </nav>}
-        <nav aria-label="Tiện ích">
-          <a href="#/proposals" title="Đề xuất bài"><Send size={17}/>Đề xuất bài</a>
-          <a href="#/status" title="Máy chấm"><Server size={17}/>Máy chấm</a>
-        </nav>
-      </aside>:<nav className="topnav" aria-label="Điều hướng chính">{nav.map(([href,title])=>
+      {solving?<div id="solve-controls"/>:<nav className="topnav" aria-label="Điều hướng chính">{nav.map(([href,title])=>
         <a key={href} className={active===href?'active':''} aria-current={active===href?'page':undefined} href={'#/'+href}>{title}</a>)}</nav>}
       <div className="tools-row">
-        {profile&&<button aria-label={dark?'Giao diện sáng':'Giao diện tối'} title={dark?'Giao diện sáng':'Giao diện tối'}
-          className="icon" onClick={toggleTheme}>{dark?<Sun size={18}/>:<Moon size={18}/>}</button>}
+        {tools}
         {!user?<>{login}
-          {!solving&&<button className="btn primary register" onClick={()=>enter('register')}>Đăng ký</button>}</>:
-          <button className="identity" onClick={e=>toggleMenu(e.currentTarget)} aria-controls={menu?'site-menu':undefined} aria-expanded={menu} aria-label={user.username}>
+          {!solving&&<UiButton variant="default" size="default" className="btn primary register" onClick={()=>enter('register')}>Đăng ký</UiButton>}</>:
+          <UiButton variant="embedded" size="embedded" className="identity" onClick={e=>toggleMenu(e.currentTarget)} aria-controls={menu?'site-menu':undefined} aria-expanded={menu} aria-label={user.username}>
             <Avatar name={user.username} url={user.avatar_url} compact/>
-            <span>{user.username}</span><ChevronDown size={16}/></button>}
-        <button aria-label="Danh mục" title="Danh mục" aria-controls={menu?'site-menu':undefined} aria-expanded={menu} className="mobile-menu" onClick={e=>toggleMenu(e.currentTarget)}>{menu?<X/>:<Menu/>}<span>Danh mục</span></button>
-        {menu&&<div className="dropmenu" ref={dropdown} id="site-menu" onClick={()=>setMenu(false)}>
+            <span>{user.username}</span><ChevronDown size={16}/></UiButton>}
+        <UiButton variant="embedded" size="embedded" aria-label="Danh mục" title="Danh mục" aria-controls={menu?'site-menu':undefined} aria-expanded={menu} className="mobile-menu" onClick={e=>toggleMenu(e.currentTarget)}>{menu?<X/>:<Menu/>}<span>Danh mục</span></UiButton>
+        {menu&&<div className="dropmenu" role="navigation" aria-label="Danh mục và tài khoản" ref={dropdown} id="site-menu" onClick={()=>setMenu(false)}>
+          {solving&&<><UiButton variant="embedded" size="embedded" className="solver-tool" onClick={()=>window.dispatchEvent(new Event('ktdoj:search'))}>Tìm nhanh</UiButton>
+            <UiButton variant="embedded" size="embedded" className="solver-tool" onClick={()=>window.dispatchEvent(new Event('ktdoj:theme'))}>Giao diện</UiButton></>}
           {nav.map(([href,title,Icon])=><a key={href} className="narrow" href={'#/'+href} aria-current={active===href?'page':undefined}><Icon size={17}/>{title}</a>)}
           {user&&<a href={'#/profile/'+user.username}><UserRound size={17}/>Hồ sơ công khai</a>}
+          {user&&<><a href="#/problems?saved=1"><Bookmark size={17}/>Bài đã lưu</a><a href="#/submissions?mine=1"><History size={17}/>Bài nộp của tôi</a></>}
           <a href="#/teams"><Users size={17}/>Đội của tôi</a>
           <a href="#/proposals"><Send size={17}/>Đề xuất bài</a>
           <a href="#/status"><Server size={17}/>Máy chấm</a>
           {user?.staff&&<a href="#/manage"><PanelTop size={17}/>Quản trị</a>}
           {user&&<><a href="#/account"><Settings size={17}/>Tài khoản</a>
-            <button onClick={logout}><LogOut size={17}/>Đăng xuất</button></>}
-          {!user&&<button className="menu-register" onClick={()=>enter('register')}>Đăng ký</button>}
+            <UiButton variant="embedded" size="embedded" onClick={logout}><LogOut size={17}/>Đăng xuất</UiButton></>}
+          {!user&&<UiButton variant="embedded" size="embedded" className="menu-register" onClick={()=>enter('register')}>Đăng ký</UiButton>}
         </div>}
       </div>
     </div></header>
-    <main id="main" tabIndex={-1} className={'shell content '+(key==='problem'?'wide':'')}>
+    <main id="main" tabIndex={-1} className={'shell content '+(key==='problem'?'wide':key==='manage'||key==='imports'?'management':'')}>
       {expired&&!user&&<div className="notice row between" role="status">
         <span>Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.</span>
-        <div className="row"><button className="link" onClick={requireLogin}>Đăng nhập lại</button>
-          <button className="icon" aria-label="Đóng thông báo" onClick={dismiss}><X size={15}/></button></div>
+        <div className="row"><UiButton variant="link" size="default" className="link" onClick={requireLogin}>Đăng nhập lại</UiButton>
+          <UiButton variant="ghost" size="icon" className="icon" aria-label="Đóng thông báo" onClick={dismiss}><X size={15}/></UiButton></div>
       </div>}
-      {err&&<p className="error">{err} <button className="link" onClick={refresh}>Thử lại</button></p>}
-      <Suspense fallback={<div className="empty">Đang tải…</div>}>
-        {ready&&<Page key={path+':'+(user?.id??0)} {...{user,parts,requireLogin,refresh}}/>}
+      {connection}
+      <Suspense fallback={loading}>
+        {!ready?loading:<Page key={path+':'+(user?.id??0)} {...{user,parts,requireLogin,refresh}}/>}
       </Suspense>
     </main>
-    {!profile&&!solving&&<nav className="mobile-dock" aria-label="Truy cập nhanh">
+    {!solving&&key!=='manage'&&key!=='imports'&&<nav className="mobile-dock" aria-label="Truy cập nhanh">
       {frequent.map(([href,title,Icon])=><a key={href} href={'#/'+href} aria-current={active===href?'page':undefined}>
         <Icon size={20}/>{title}
       </a>)}
     </nav>}
-    {!profile&&!solving&&<footer className="site-footer"><div className="shell footer">
+    {!profile&&!solving&&key!=='manage'&&key!=='imports'&&<footer className="site-footer"><div className="shell footer">
       <Brand/>
       <div className="row"><a href="#/submissions">Bài nộp</a><a href="#/teams">Đội thi</a><a href="#/proposals">Đề xuất bài</a><a href="#/status"><Server size={15}/>Máy chấm</a></div>
     </div></footer>}
   </>
   return profile?<div className="pf-page" data-theme={dark?'dark':'light'}>{content}</div>:content
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+createRoot(document.getElementById('root')!).render(
+  <ThemeProvider attribute={['class','data-theme']} storageKey="ktdoj:theme" defaultTheme="system" disableTransitionOnChange>
+    <TooltipProvider><App/><ConfirmHost/><Toaster position="bottom-right"/></TooltipProvider>
+  </ThemeProvider>
+)

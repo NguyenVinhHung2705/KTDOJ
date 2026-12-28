@@ -1,3 +1,5 @@
+import {Modal} from '@/components/Modal'
+import {Button as UiButton} from '@/components/ui/button'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { ImagePlus, RotateCcw, X, ZoomIn } from 'lucide-react'
 import { api, type User } from '../api/client'
@@ -48,7 +50,6 @@ async function uploadData(canvas: HTMLCanvasElement, user: number) {
 type Props = { user: User; close: () => void; refresh: () => void }
 
 export default function AvatarDialog({ user, close, refresh }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const file = useRef<HTMLInputElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ id: number; x: number; y: number } | null>(null)
@@ -58,11 +59,6 @@ export default function AvatarDialog({ user, close, refresh }: Props) {
   const [error, setError] = useState('')
   const zoom = crop ? Math.min(crop.image.naturalWidth, crop.image.naturalHeight) / crop.side : 1
 
-  useEffect(() => {
-    const el = dialog.current!
-    el.showModal()
-    return () => el.close()
-  }, [])
 
   useEffect(() => {
     if (!crop) return
@@ -119,11 +115,10 @@ export default function AvatarDialog({ user, close, refresh }: Props) {
     }
   }
 
-  return <dialog ref={dialog} className="avatar-dialog" aria-labelledby="avatar-title"
-    onCancel={e => busy ? e.preventDefault() : close()}>
+  return <Modal className="avatar-dialog" title={remove?'Khôi phục ảnh mặc định?':'Đổi ảnh đại diện'} close={close} busy={busy}>
     <header>
       <h2 id="avatar-title">{remove ? 'Khôi phục ảnh mặc định?' : 'Đổi ảnh đại diện'}</h2>
-      <button type="button" disabled={busy} aria-label="Đóng" onClick={close}><X size={19}/></button>
+      <UiButton variant="embedded" size="embedded" type="button" disabled={busy} aria-label="Đóng" onClick={close}><X size={19}/></UiButton>
     </header>
     {crop ? <>
       <div className="avatar-crop">
@@ -155,16 +150,16 @@ export default function AvatarDialog({ user, close, refresh }: Props) {
         if (image) void choose(image)
       }}/>}
     <div className="avatar-buttons">
-      {remove ? <button type="button" onClick={close} disabled={busy}>Hủy</button>
-        : <button type="button" className={crop ? '' : 'avatar-primary'} onClick={() => file.current?.click()} disabled={busy}>
-          <ImagePlus size={17}/>{crop ? 'Chọn lại' : 'Chọn ảnh'}</button>}
-      {(remove || crop) && <button type="button" disabled={busy} className="avatar-primary" onClick={save}>
+      {remove ? <UiButton variant="embedded" size="embedded" type="button" onClick={close} disabled={busy}>Hủy</UiButton>
+        : <UiButton variant="embedded" size="embedded" type="button" className={crop ? '' : 'avatar-primary'} onClick={() => file.current?.click()} disabled={busy}>
+          <ImagePlus size={17}/>{crop ? 'Chọn lại' : 'Chọn ảnh'}</UiButton>}
+      {(remove || crop) && <UiButton variant="embedded" size="embedded" type="button" disabled={busy} className="avatar-primary" onClick={save}>
         {busy ? 'Đang lưu…' : remove ? 'Khôi phục' : 'Lưu ảnh'}
-      </button>}
+      </UiButton>}
     </div>
-    {user.avatar_url && !remove && !crop && <button type="button" className="avatar-reset" disabled={busy}
+    {user.avatar_url && !remove && !crop && <UiButton variant="embedded" size="embedded" type="button" className="avatar-reset" disabled={busy}
       onClick={() => { setRemove(true); setError('') }}>
       <RotateCcw size={15}/>Dùng ảnh mặc định
-    </button>}
-  </dialog>
+    </UiButton>}
+  </Modal>
 }

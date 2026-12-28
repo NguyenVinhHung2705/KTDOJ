@@ -2,18 +2,33 @@ from django.contrib import admin, messages
 from django.contrib.admin.models import LogEntry
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.utils import timezone
+from django.utils.html import format_html
 
 from apps.problems.models import Problem, ProblemRevision, Proposal, Topic
 from apps.discussions.models import Comment
 from apps.submissions.models import Submission, Run, Station
 from apps.submissions.views import queue_again
 from common.api import RequestError
-from .models import Audit
+from .models import Audit, AutoSource
 from .display import ManagedAdmin
 
 admin.site.site_header = "KTDOJ · Quản trị"
 admin.site.site_title = "KTDOJ"
 admin.site.index_title = "Quản lý hệ thống"
+
+
+@admin.register(AutoSource)
+class AutoSourceAdmin(ManagedAdmin):
+    list_display = ("provider", "enabled", "codes")
+
+    def has_module_permission(self, request):
+        return request.user.is_active and request.user.is_staff and request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    has_change_permission = has_add_permission = has_delete_permission = has_view_permission
 
 
 class ReadOnly(ManagedAdmin):
@@ -100,10 +115,18 @@ class CommentAdmin(ManagedAdmin):
 class SubmissionAdmin(ReadOnly):
     search_fields = ("=id", "problem__code", "user__username")
     ordering = ("-id",)
-    list_display = ("id","problem","user","created","language","preview","current_id")
+    list_display = ("id", "problem", "user", "submitted_at", "language", "preview", "current_id")
     list_filter = ("language","preview")
-    fields = list_display[:-1]
+    fields = ("id", "problem", "user", "created", "language", "preview")
     actions = ["rejudge"]
+
+    @admin.display(description="Ngày nộp", ordering="created")
+    def submitted_at(self, obj):
+        local = timezone.localtime(obj.created)
+        return format_html(
+            '<time class="nowrap" datetime="{}" title="{}">{}</time>',
+            local.isoformat(), local.strftime("%d/%m/%Y %H:%M:%S %Z"), local.strftime("%d/%m/%y %H:%M"),
+        )
 
     def get_actions(self, request):
         return super().get_actions(request) if request.user.has_perm("submissions.rejudge") else {}

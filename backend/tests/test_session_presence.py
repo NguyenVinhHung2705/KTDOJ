@@ -95,9 +95,9 @@ class PresenceTests(TestCase):
     def test_admin_has_presence_and_times_out(self):
         self.user.is_staff = self.user.is_superuser = True
         self.user.save()
-        self.assertContains(self.client.get("/admin/"), self.url)
+        self.assertEqual(self.client.get("/api/manage/").status_code, 200)
         with self.at(301):
-            self.assertEqual(self.copy_cookie().get("/admin/").status_code, 302)
+            self.assertEqual(self.copy_cookie().get("/api/manage/").status_code, 403)
 
     def test_migration_caps_old_sessions_without_reviving_or_extending_shorter_ones(self):
         other = Client()

@@ -1,3 +1,6 @@
+import {Modal} from '@/components/Modal'
+import {Button as UiButton} from '@/components/ui/button'
+import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import ChallengeClock from './ChallengeClock'
@@ -113,7 +116,7 @@ export default function SolveLayout({ref, storageKey, clockScope, title, actions
   const [moving,drag] = useState<Tab|null>(null)
   const [target,highlight] = useState<Tab|null>(null)
   const board = useRef<HTMLDivElement>(null)
-  const dialog = useRef<HTMLDialogElement>(null)
+  const [configOpen,openConfig]=useState(false)
   const position = (id:Tab) => groups.findIndex(g=>g.includes(id))
   const single = small || zoom !== null
   const visible = small ? [current] : zoom !== null ? [selected[zoom]] : selected
@@ -136,7 +139,7 @@ export default function SolveLayout({ref, storageKey, clockScope, title, actions
   },[])
   useEffect(()=>{
     function escape(e: KeyboardEvent){
-      if(e.key==='Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')){
+      if(e.key==='Escape' && !e.defaultPrevented && !document.querySelector('dialog[open],[role=dialog],[role=alertdialog]')){
         expand(null); drag(null); highlight(null)
       }
     }
@@ -204,7 +207,7 @@ export default function SolveLayout({ref, storageKey, clockScope, title, actions
       <div role="tablist" aria-label={label}>
         {group.map((id,i)=>{
           const [name,Icon]=tabs[id]
-          return <button key={id} id={'sd-tab-'+id} role="tab" aria-selected={id===active}
+          return <UiButton variant="embedded" size="embedded" key={id} id={'sd-tab-'+id} role="tab" aria-selected={id===active}
             aria-controls={'sd-panel-'+id} tabIndex={id===active?0:-1} draggable={!single}
             className={target===id && moving!==id?'sd-drop':''}
             title={single?name:name+' · Kéo để chuyển tab'}
@@ -225,18 +228,18 @@ export default function SolveLayout({ref, storageKey, clockScope, title, actions
               const dest=group[(next+group.length)%group.length]
               open(dest)
               document.getElementById('sd-tab-'+dest)?.focus({preventScroll:true})
-            }}><Icon size={16}/>{name}</button>
+            }}><Icon size={16}/>{name}</UiButton>
         })}
       </div>
       <div className="sd-tools">
         {group.length>1 && <label title="Chuyển tab" className="icon"><ChevronDown size={16}/>
-          <select value={active} aria-label={'Chuyển tab · '+label} onChange={e=>open(e.target.value as Tab)}>
+          <UiNativeSelect inline value={active} aria-label={'Chuyển tab · '+label} onChange={e=>open(e.target.value as Tab)}>
             {group.map(id=><option key={id} value={id}>{tabs[id][0]}</option>)}
-          </select></label>}
-        {!small && <button className="icon" aria-label={zoom===null?'Phóng to '+label:'Khôi phục các khung'}
+          </UiNativeSelect></label>}
+        {!small && <UiButton variant="ghost" size="icon" className="icon" aria-label={zoom===null?'Phóng to '+label:'Khôi phục các khung'}
           title={zoom===null?'Phóng to khung':'Khôi phục (Esc)'}
           onClick={()=>{focusTab(active);expand(zoom===null?index:null)}}>
-          {zoom===null?<Maximize2 size={15}/>:<Minimize2 size={15}/>}</button>}
+          {zoom===null?<Maximize2 size={15}/>:<Minimize2 size={15}/>}</UiButton>}
       </div>
     </div>
   }
@@ -246,15 +249,15 @@ export default function SolveLayout({ref, storageKey, clockScope, title, actions
     <div className="sd-actions">{actions}</div>
     <div className="sd-extras">
       <ChallengeClock key={clockScope} scope={clockScope}/>
-      <button className="icon sd-settings" aria-label="Bố cục" title="Tùy chỉnh bố cục"
-        onClick={()=>dialog.current?.showModal()}><LayoutPanelLeft size={18}/></button>
+      <UiButton variant="ghost" size="icon" className="icon sd-settings" aria-label="Bố cục" title="Tùy chỉnh bố cục"
+        onClick={()=>openConfig(true)}><LayoutPanelLeft size={18}/></UiButton>
     </div>
   </div>
   return <div className="sd-shell">
     {host?createPortal(toolbar,host):toolbar}
     {status}
     {fileHint && <div className="sd-alert" role="status">Hãy đăng nhập và dùng “Mở tệp” trong tab Mã nguồn để nhập tệp.
-      <button className="link" onClick={()=>setFileHint(false)}>Đóng</button></div>}
+      <UiButton variant="link" size="default" className="link" onClick={()=>setFileHint(false)}>Đóng</UiButton></div>}
     {warning && <small role="status">Không lưu được bố cục. Các thay đổi vẫn dùng được trong trang này.</small>}
     <div ref={board}
       onDragOverCapture={e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()}}
@@ -285,28 +288,28 @@ export default function SolveLayout({ref, storageKey, clockScope, title, actions
         {(visited.includes(id) || visible.includes(id) || id==='code') && panels[id]}
       </section>)}
     </div>
-    <dialog className="sd-config" ref={dialog} aria-label="Tùy chỉnh bố cục">
+    {configOpen&&<Modal className="sd-config" close={()=>openConfig(false)} title="Tùy chỉnh bố cục">
       <div className="row between"><h2>Bố cục giải bài</h2>
-        <button className="icon" aria-label="Đóng" onClick={()=>dialog.current?.close()}><X size={18}/></button></div>
+        <UiButton variant="ghost" size="icon" className="icon" aria-label="Đóng" onClick={()=>openConfig(false)}><X size={18}/></UiButton></div>
       {small && <p>Màn hình hẹp dùng một khung. Các tùy chỉnh bên dưới áp dụng khi trở về màn hình rộng.</p>}
       <div className="sd-presets">{(Object.keys(shapes) as Shape[]).map(key=>
-        <button key={key} aria-pressed={shape===key} onClick={()=>reset(key)}>
-          <span className={'sd-map sd-'+key}><i/><i/><i/></span>{shapes[key]}</button>)}</div>
+        <UiButton variant="embedded" size="embedded" key={key} aria-pressed={shape===key} onClick={()=>reset(key)}>
+          <span className={'sd-map sd-'+key}><i/><i/><i/></span>{shapes[key]}</UiButton>)}</div>
       <p>Chọn mẫu sẽ đặt lại thứ tự và kích thước. Kéo tab sang khung khác hoặc chọn vị trí bên dưới. Tab cuối của khung sẽ đổi chỗ với tab đích.</p>
       <div className="sd-choices">
         {groups.flatMap((g,index)=>g.map((id,i)=><div key={id}>
           <strong>{tabs[id][0]}</strong>
-          <button aria-label={'Đưa '+tabs[id][0]+' lên'} className="icon" disabled={i===0} onClick={()=>transfer(id,g[i-1])}><ArrowUp size={14}/></button>
-          <button aria-label={'Đưa '+tabs[id][0]+' xuống'} className="icon" disabled={i===g.length-1} onClick={()=>transfer(id,g[i+1])}><ArrowDown size={14}/></button>
-          <select aria-label={'Vị trí '+tabs[id][0]} value={index} onChange={e=>{expand(null);transfer(id,selected[Number(e.target.value)])}}>
+          <UiButton variant="ghost" size="icon" aria-label={'Đưa '+tabs[id][0]+' lên'} className="icon" disabled={i===0} onClick={()=>transfer(id,g[i-1])}><ArrowUp size={14}/></UiButton>
+          <UiButton variant="ghost" size="icon" aria-label={'Đưa '+tabs[id][0]+' xuống'} className="icon" disabled={i===g.length-1} onClick={()=>transfer(id,g[i+1])}><ArrowDown size={14}/></UiButton>
+          <UiNativeSelect inline aria-label={'Vị trí '+tabs[id][0]} value={index} onChange={e=>{expand(null);transfer(id,selected[Number(e.target.value)])}}>
             {names[shape].map((name,k)=><option key={k} value={k}>{name}</option>)}
-          </select>
+          </UiNativeSelect>
         </div>))}
       </div>
       <div className="row between">
-        <button className="link" onClick={()=>reset()}><RotateCcw size={15}/>Đặt lại bố cục</button>
-        <button className="btn primary" onClick={()=>dialog.current?.close()}><Check size={16}/>Xong</button>
+        <UiButton variant="link" size="default" className="link" onClick={()=>reset()}><RotateCcw size={15}/>Đặt lại bố cục</UiButton>
+        <UiButton variant="default" size="default" className="btn primary" onClick={()=>openConfig(false)}><Check size={16}/>Xong</UiButton>
       </div>
-    </dialog>
+    </Modal>}
   </div>
 }

@@ -1,3 +1,5 @@
+import {Button as UiButton} from '@/components/ui/button'
+import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, CircleDot, Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react'
 
@@ -6,6 +8,8 @@ export type Visit = { line: number; first: boolean; label: string }
 // Both players have exactly one cursor. A statement can emit several events
 // (enter a function, return to the caller, finish the assignment).
 export function usePlayback(events: Visit[], active: boolean, lines?: Map<number,number>) {
+  // Let an expanded diagram play its inner steps without moving the source cursor.
+  const advanceDiagram = useRef<(() => void) | null>(null)
   const [at, setAt] = useState(0)
   const [speed, setSpeed] = useState(1)
   const [playing, setPlaying] = useState(false)
@@ -23,14 +27,19 @@ export function usePlayback(events: Visit[], active: boolean, lines?: Map<number
   useEffect(() => {
     if (!active) { setPlaying(false); return }
     if (!playing || at === last) return
-    const timer = window.setTimeout(() => {
+    const timer = window.setInterval(() => {
+      if (advanceDiagram.current) {
+        advanceDiagram.current()
+        return
+      }
+      window.clearInterval(timer)
       const next = events[at + 1]
       const pause = next.first && stops.includes(next.line)
       setAt(at + 1)
       if (pause || at + 1 === last) setPlaying(false)
       if (pause) setNotice(`Điểm dừng ở dòng ${display(next.line)}`)
     }, 900 / speed)
-    return () => window.clearTimeout(timer)
+    return () => window.clearInterval(timer)
   }, [active, at, events, last, playing, speed, stops])
 
   const toggle = () => {
@@ -56,7 +65,7 @@ export function usePlayback(events: Visit[], active: boolean, lines?: Map<number
     setNotice(found ? `Đã bỏ điểm dừng ở dòng ${line}.` :
       visited ? `Đã đặt điểm dừng ở dòng ${line}.` : 'Đã đặt điểm dừng. Bản ghi chưa đi qua dòng này.')
   }
-  return { at, last, current, playing, speed, stops:stops.map(display), notice, setNotice, setSpeed, toggle, seek, mark }
+  return { at, last, current, playing, speed, stops:stops.map(display), notice, setNotice, setSpeed, toggle, seek, mark, advanceDiagram }
 }
 type Player = ReturnType<typeof usePlayback>
 
@@ -69,18 +78,18 @@ export function Controls({ player: p }: { player: Player }) {
         disabled={!p.last} onChange={e => p.seek(Number(e.target.value))} />
     </div>
     <div className="vz-tools">
-      <button className="btn vz-icon" title="Về đầu" aria-label="Về đầu" onClick={() => p.seek(0)}><SkipBack /></button>
-      <button className="btn vz-icon" title="Bước trước" aria-label="Bước trước" aria-disabled={!p.at}
-        onClick={() => p.seek(p.at - 1)}><ChevronLeft /></button>
-      <button className="btn primary vz-play" onClick={p.toggle} disabled={!p.last} aria-label={title}>
+      <UiButton variant="outline" size="default" className="btn vz-icon" title="Về đầu" aria-label="Về đầu" onClick={() => p.seek(0)}><SkipBack /></UiButton>
+      <UiButton variant="outline" size="default" className="btn vz-icon" title="Bước trước" aria-label="Bước trước" aria-disabled={!p.at}
+        onClick={() => p.seek(p.at - 1)}><ChevronLeft /></UiButton>
+      <UiButton variant="default" size="default" className="btn primary vz-play" onClick={p.toggle} disabled={!p.last} aria-label={title}>
         {p.playing ? <Pause /> : p.at === p.last ? <RotateCcw /> : <Play />}<span>{title}</span>
-      </button>
-      <button className="btn vz-icon" title="Bước tiếp" aria-label="Bước tiếp" aria-disabled={p.at === p.last}
-        onClick={() => p.seek(p.at + 1)}><ChevronRight /></button>
-      <button className="btn vz-icon" title="Đến cuối" aria-label="Đến cuối" onClick={() => p.seek(p.last)}><SkipForward /></button>
-      <select aria-label="Tốc độ phát" value={p.speed} onChange={e => p.setSpeed(Number(e.target.value))}>
+      </UiButton>
+      <UiButton variant="outline" size="default" className="btn vz-icon" title="Bước tiếp" aria-label="Bước tiếp" aria-disabled={p.at === p.last}
+        onClick={() => p.seek(p.at + 1)}><ChevronRight /></UiButton>
+      <UiButton variant="outline" size="default" className="btn vz-icon" title="Đến cuối" aria-label="Đến cuối" onClick={() => p.seek(p.last)}><SkipForward /></UiButton>
+      <UiNativeSelect inline aria-label="Tốc độ phát" value={p.speed} onChange={e => p.setSpeed(Number(e.target.value))}>
         {[0.5, 1, 1.5, 2, 4].map(speed => <option key={speed} value={speed}>{speed}×</option>)}
-      </select>
+      </UiNativeSelect>
     </div>
     {p.notice && <div className="vz-notice" role="status">{p.notice}</div>}
   </div>
@@ -104,13 +113,13 @@ export function Source({ code, player: p, lines }: { code: string; player: Playe
       {code.split('\n').map((part, i) => {
         const line = i + 1
         const marked = p.stops.includes(line)
-        return <button type="button" key={line} aria-pressed={marked}
+        return <UiButton variant="embedded" size="embedded" type="button" key={line} aria-pressed={marked}
           aria-current={p.current.line === line ? 'step' : undefined}
           title={marked ? 'Bỏ điểm dừng' : 'Đặt điểm dừng'}
           onClick={() => p.mark(line, !lines || lines.includes(line))}>
           <span>{marked ? '●' : p.current.line === line ? '▸' : ''}</span>
           <small>{line}</small><code>{part || ' '}</code>
-        </button>
+        </UiButton>
       })}
     </div>
     <div className="vz-hint"><CircleDot size={15} /> Chọn dòng để đặt hoặc bỏ điểm dừng ({p.stops.length}).</div>

@@ -1,3 +1,4 @@
+import {Table as UiTable} from '@/components/ui/table'
 import { Fragment, memo, type ReactNode } from 'react'
 import MathText from './MathText'
 import { splitScoring } from './scoringTable'
@@ -14,11 +15,11 @@ export default memo(function ProblemContent({statement,input,output,children,com
     </Fragment>)}
     {parts.map(({headers,rows},i)=>rows.length>0&&<section key={i} className="problem-scoring">
       <h3>Scoring</h3>
-      <div className="table-wrap"><table aria-label="Điểm và giới hạn theo subtask">
+      <div className="table-wrap"><UiTable embedded aria-label="Điểm và giới hạn theo subtask">
         <thead><tr>{headers.map((h,j)=><th key={j} scope="col"><MathText text={h}/></th>)}</tr></thead>
         <tbody>{rows.map((row,r)=><tr key={r}>{row.map((cell,c)=>
           <td key={c}><MathText text={cell}/></td>)}</tr>)}</tbody>
-      </table></div>
+      </UiTable></div>
     </section>)}
     {children}
     {parts.map(({notes},i)=>notes&&<Fragment key={i}>

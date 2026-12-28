@@ -124,9 +124,17 @@ def build(provider, code):
     from .recipes_cf import codeforces
     cases = {}
 
-    def add(data, answer):
-        cases[str(data).rstrip("\n")+"\n"] = str(answer).rstrip("\n")+"\n"
+    def add(data, answer, batch="", weight=1):
+        value = str(data).rstrip("\n")+"\n"
+        cases[value] = dict(input=value, output=str(answer).rstrip("\n")+"\n",
+                            sample=False, weight=weight, origin="generated")
+        if batch:
+            cases[value]["batch"] = batch
 
+    if provider == "vnoj" and code == "vnoicup26_r2_a":
+        from . import cut_numbers
+        profile = cut_numbers.build(Random(provider+code), add)
+        return profile, list(cases.values())
     fn = {"cses": cses, "cf": codeforces, "vnoj": vietnamese}.get(provider)
     record = fn(code, Random(provider+code), add) if fn else None
     if not record:
@@ -137,4 +145,6 @@ def build(provider, code):
                    difficulty="Trung bình" if topic == DP or provider == "vnoj" else "Dễ")
     if title:
         profile.update(title=title, statement=desc, input_format=inp, output_format=out)
-    return profile, [dict(input=x, output=y, sample=False, weight=1, origin="generated") for x,y in cases.items()]
+    if cases and all(t.get("batch") for t in cases.values()):
+        profile["scoring"] = "subtasks"
+    return profile, list(cases.values())

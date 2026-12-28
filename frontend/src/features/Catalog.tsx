@@ -1,3 +1,11 @@
+import {Button as UiButton} from '@/components/ui/button'
+import {Input as UiInput} from '@/components/ui/input'
+import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
+import {Table as UiTable} from '@/components/ui/table'
+import {ask} from '@/components/Confirm'
+import {useReactTable,getCoreRowModel,getPaginationRowModel} from '@tanstack/react-table'
+import {FilterPanel,TopicPicker} from '@/components/Filters'
+import { Pending } from '../Feedback'
 import { useState, useRef, useEffect } from 'react'
 import { SlidersHorizontal, Bookmark, Search, Shuffle, CheckCircle2, CircleDashed, ChevronDown, ChevronUp,
   ArrowRight, Boxes, BookOpen, Check, ChevronRight, CodeXml, Flag, History, Library, Route, SearchX, X } from 'lucide-react'
@@ -80,7 +88,7 @@ export default function Catalog({user,requireLogin}:PageProps) {
   }
   useEffect(()=>{
     const focus=(e:KeyboardEvent)=>{
-      if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||document.querySelector('dialog[open]'))return
+      if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||document.querySelector('dialog[open],[role=dialog],[role=alertdialog]'))return
       if(document.activeElement?.closest('input,textarea,select,[contenteditable]'))return
       e.preventDefault()
       search.current?.focus()
@@ -88,13 +96,13 @@ export default function Catalog({user,requireLogin}:PageProps) {
     document.addEventListener('keydown',focus)
     return ()=>document.removeEventListener('keydown',focus)
   },[])
-  const [extended,toggle]=useState(view?.extended??false), [min,setMin]=useState(view?.min??''), [max,setMax]=useState(view?.max??'')
+  const [extended,toggle]=useState(false), [min,setMin]=useState(view?.min??''), [max,setMax]=useState(view?.max??'')
   const [ac,setAC]=useState(view?.ac??''), [editorial,setEditorial]=useState(view?.editorial??false), [page,turn]=useState(view?.page??1)
   const [blind,hideTopic]=useState(view?.blind??false)
   const [name,rename]=useState('')
   const [saving,setSaving]=useState<string|null>(null)
   const changeList=async(action:string)=>{
-    if(action==='delete'&&!window.confirm('Xóa danh sách “'+list+'” và các dấu lưu trong danh sách này?'))return
+    if(action==='delete'&&!await ask('Xóa danh sách “'+list+'” và các dấu lưu trong danh sách này?'))return
     const label=action==='create'?name.trim():list
     try{
       await api('collections',{action,label,name:name.trim()})
@@ -137,6 +145,9 @@ export default function Catalog({user,requireLogin}:PageProps) {
   }
   const pages=Math.max(1,Math.ceil(rows.length/15))
   const currentPage=Math.min(page,pages)
+  const table=useReactTable({data:rows,columns:columns.map(([id])=>({id})),getRowId:p=>p.code,
+    getCoreRowModel:getCoreRowModel(),getPaginationRowModel:getPaginationRowModel(),autoResetPageIndex:false,
+    state:{pagination:{pageIndex:currentPage-1,pageSize:15}}})
   const reset=()=>{setMin('');setMax('');setAC('');setScoring('');setEditorial(false);query('');filter('');difficulty('');setStatus('')}
   const conditions:[string,()=>void][]=[]
   if(q.trim())conditions.push(['“'+q.trim()+'”',()=>query('')])
@@ -155,8 +166,8 @@ export default function Catalog({user,requireLogin}:PageProps) {
   return <div className="catalog">
     <div className="row between catalog-head">
       <div className="row"><h1>Kho bài tập</h1>{data&&<span role="status">{rows.length} bài</span>}</div>
-      <button type="button" className="btn random" aria-label="Chọn bài ngẫu nhiên" title="Chọn trong các bài đang hiển thị" disabled={!rows.length}
-        onClick={()=>go('problem/'+encodeURIComponent(rows[Math.floor(Math.random()*rows.length)].code))}><Shuffle size={16}/>Ngẫu nhiên</button>
+      <UiButton variant="outline" size="default" type="button" className="btn random" aria-label="Chọn bài ngẫu nhiên" title="Chọn trong các bài đang hiển thị" disabled={!rows.length}
+        onClick={()=>go('problem/'+encodeURIComponent(rows[Math.floor(Math.random()*rows.length)].code))}><Shuffle size={16}/>Ngẫu nhiên</UiButton>
     </div>
     <div className="catalog-side">
       {!!all.length&&<PracticeCard items={all} userId={userId} blind={blind}/>}
@@ -165,68 +176,68 @@ export default function Catalog({user,requireLogin}:PageProps) {
     <div className="catalog-browser">
     <section className="catalog-filters" aria-label="Lọc bài tập">
       <div className="row filters">
-        <label className="search"><Search size={18}/><input ref={search} type="search" placeholder="Tìm tên, mã bài hoặc chủ đề" aria-label="Tìm bài tập" value={q} autoComplete="off"
+        <label className="search"><Search size={18}/><UiInput ref={search} type="search" aria-keyshortcuts="/" placeholder="Tìm tên, mã bài hoặc chủ đề" aria-label="Tìm bài tập" value={q} autoComplete="off"
           onChange={e=>query(e.target.value)}
           onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&q.trim()&&searchTarget)go('problem/'+encodeURIComponent(searchTarget.code))}}/>
-          {!q&&<kbd>/</kbd>}</label>
-        <select aria-label="Độ khó" value={level} onChange={e=>difficulty(e.target.value)}><option value="">Độ khó</option>{levels.map(l=><option key={l}>{l}</option>)}</select>
-        <select aria-label="Chủ đề" className="topic-filter" value={topic} onChange={e=>filter(e.target.value)}><option value="">Chủ đề</option>{topicOptions(all)}</select>
-        {user&&<select aria-label="Trạng thái" value={status} onChange={e=>setStatus(e.target.value)}><option value="">Trạng thái</option><option value="unsolved">Chưa giải</option><option value="solved">Đã giải</option><option value="tried">Đã thử</option><option value="new">Chưa làm</option></select>}
-        <button className="btn" aria-label="Bộ lọc nâng cao" title="Bộ lọc nâng cao" aria-expanded={extended} onClick={()=>toggle(!extended)}><SlidersHorizontal size={16}/><span>Bộ lọc</span></button>
-      </div>
-      {extended&&<div className="row extra-filters">
-        <select aria-label="Cách chấm điểm" value={scoring} onChange={e=>setScoring(e.target.value)}>
+          {!q&&<kbd aria-hidden="true">/</kbd>}</label>
+        <UiNativeSelect inline aria-label="Độ khó" value={level} onChange={e=>difficulty(e.target.value)}><option value="">Độ khó</option>{levels.map(l=><option key={l}>{l}</option>)}</UiNativeSelect>
+        <TopicPicker options={topicOptions(all)} value={topic} onChange={filter}/>
+        {user&&<UiNativeSelect inline aria-label="Trạng thái" value={status} onChange={e=>setStatus(e.target.value)}><option value="">Trạng thái</option><option value="unsolved">Chưa giải</option><option value="solved">Đã giải</option><option value="tried">Đã thử</option><option value="new">Chưa làm</option></UiNativeSelect>}
+        <FilterPanel open={extended} toggle={toggle} trigger={<UiButton variant="outline" size="default" className="btn" aria-label="Bộ lọc nâng cao" title="Bộ lọc nâng cao" aria-expanded={extended}><SlidersHorizontal size={16}/><span>Bộ lọc</span></UiButton>}><div className="row extra-filters" role="group" aria-label="Điều kiện nâng cao">
+        <UiNativeSelect inline aria-label="Cách chấm điểm" value={scoring} onChange={e=>setScoring(e.target.value)}>
           <option value="">Mọi cách chấm</option>
           {Object.entries(scoringLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}
-        </select>
-        <label>Từ điểm<input type="number" min="0" value={min} onChange={e=>setMin(e.target.value)}/></label>
-        <label>Đến điểm<input type="number" min="0" value={max} onChange={e=>setMax(e.target.value)}/></label>
-        <label>Tỷ lệ đúng tối thiểu (%)<input type="number" min="0" max="100" value={ac} onChange={e=>setAC(e.target.value)}/></label>
+        </UiNativeSelect>
+        <label>Từ điểm<UiInput type="number" min="0" aria-invalid={!!invalidRange} aria-describedby={invalidRange?'point-range-error':undefined} value={min} onChange={e=>setMin(e.target.value)}/></label>
+        <label>Đến điểm<UiInput type="number" min="0" aria-invalid={!!invalidRange} aria-describedby={invalidRange?'point-range-error':undefined} value={max} onChange={e=>setMax(e.target.value)}/></label>
+        <label>Tỷ lệ đúng tối thiểu (%)<UiInput type="number" min="0" max="100" value={ac} onChange={e=>setAC(e.target.value)}/></label>
         <label><input type="checkbox" checked={editorial} onChange={e=>setEditorial(e.target.checked)}/> Có lời giải</label>
         <label><input type="checkbox" checked={blind} onChange={e=>{hideTopic(e.target.checked);if(sort.key==='topic')order({key:'ac',descending:true})}}/> Ẩn cột chủ đề</label>
-      </div>}
+      </div></FilterPanel>
+      </div>
       {filtered&&<div className="row filter-summary">
-        {conditions.map(([label,remove],i)=><button className="filter-chip" key={i} aria-label={'Bỏ lọc '+label} onClick={remove}><span>{label}</span><X size={13}/></button>)}
-        <button className="link" onClick={reset}>Xóa bộ lọc</button>
+        {conditions.map(([label,remove],i)=><UiButton variant="embedded" size="embedded" className="filter-chip" key={i} aria-label={'Bỏ lọc '+label} onClick={remove}><span>{label}</span><X size={13}/></UiButton>)}
+        <UiButton variant="link" size="default" className="link" onClick={reset}>Xóa bộ lọc</UiButton>
       </div>}
-      {invalidRange&&<small role="alert">Điểm bắt đầu phải nhỏ hơn hoặc bằng điểm kết thúc.</small>}
+      {invalidRange&&<small id="point-range-error" role="alert">Điểm bắt đầu phải nhỏ hơn hoặc bằng điểm kết thúc.</small>}
     </section>
     <section className="card flush">
       <div className="collection">
         <div className="row between"><div className="tabs">
-          <button aria-pressed={!list} className={!list?'active':''} onClick={()=>setList('')}>Tất cả bài tập</button>
-          <button aria-pressed={!!list} className={list?'active':''} onClick={()=>user?setList(list||'Đã lưu'):requireLogin()}><Bookmark size={16}/> Đã lưu</button>
+          <UiButton variant="embedded" size="embedded" aria-pressed={!list} className={!list?'active':''} onClick={()=>setList('')}>Tất cả bài tập</UiButton>
+          <UiButton variant="embedded" size="embedded" aria-pressed={!!list} className={list?'active':''} onClick={()=>user?setList(list||'Đã lưu'):requireLogin()}><Bookmark size={16}/> Đã lưu</UiButton>
         </div>
           {user&&data&&<div className="practice-progress">
             <progress aria-label="Tiến độ luyện tập" value={solved} max={pool.length||1}/>
             <span>{solved}/{pool.length} đã giải</span>
-            <button className="link" aria-pressed={status==='unsolved'} onClick={()=>setStatus(status==='unsolved'?'':'unsolved')}>
-              {status==='unsolved'?'Bỏ lọc chưa giải':(pool.length-solved)+' bài chưa giải'}</button>
+            <UiButton variant="link" size="default" className="link" aria-pressed={status==='unsolved'} onClick={()=>setStatus(status==='unsolved'?'':'unsolved')}>
+              {status==='unsolved'?'Bỏ lọc chưa giải':(pool.length-solved)+' bài chưa giải'}</UiButton>
           </div>}
         </div>
         {list&&<div className="row lists">
-          {labels.length>1&&<select aria-label="Danh sách" value={list} onChange={e=>setList(e.target.value)}>{labels.map(l=><option key={l}>{l}</option>)}</select>}
-          <input aria-label="Tên danh sách" placeholder="Tên danh sách" value={name} maxLength={60} onChange={e=>rename(e.target.value)}/>
-          <button className="btn" disabled={!name.trim()} onClick={()=>changeList('create')}>Tạo danh sách</button>
+          {labels.length>1&&<UiNativeSelect inline aria-label="Danh sách" value={list} onChange={e=>setList(e.target.value)}>{labels.map(l=><option key={l}>{l}</option>)}</UiNativeSelect>}
+          <UiInput aria-label="Tên danh sách" placeholder="Tên danh sách" value={name} maxLength={60} onChange={e=>rename(e.target.value)}/>
+          <UiButton variant="outline" size="default" className="btn" disabled={!name.trim()} onClick={()=>changeList('create')}>Tạo danh sách</UiButton>
           {list!=='Đã lưu'&&<>
-            <button className="btn" disabled={!name.trim()} onClick={()=>changeList('rename')}>Đổi tên</button>
-            <button className="btn danger" onClick={()=>changeList('delete')}>Xóa danh sách</button></>}
+            <UiButton variant="outline" size="default" className="btn" disabled={!name.trim()} onClick={()=>changeList('rename')}>Đổi tên</UiButton>
+            <UiButton variant="outline" size="default" className="btn danger" onClick={()=>changeList('delete')}>Xóa danh sách</UiButton></>}
         </div>}
         <div className="catalog-sort">
-          <select aria-label="Sắp xếp theo" value={sort.key} onChange={e=>sortBy(e.target.value as SortKey)}>
+          <UiNativeSelect inline aria-label="Sắp xếp theo" value={sort.key} onChange={e=>sortBy(e.target.value as SortKey)}>
             {visibleColumns.map(([k,label])=><option key={k} value={k}>{label}</option>)}
-          </select>
-          <button className="btn" onClick={()=>sortBy(sort.key)}>{sort.descending?<ChevronDown size={15}/>:<ChevronUp size={15}/>}{sort.descending?'Giảm dần':'Tăng dần'}</button>
+          </UiNativeSelect>
+          <UiButton variant="outline" size="default" className="btn" onClick={()=>sortBy(sort.key)}>{sort.descending?<ChevronDown size={15}/>:<ChevronUp size={15}/>}{sort.descending?'Giảm dần':'Tăng dần'}</UiButton>
         </div>
-        {(error||err)&&<div className="error">{error||err} <button className="link" onClick={reload}>Thử lại</button></div>}
+        {error&&<Pending error={error} retry={reload}/>}
+        {err&&<div className="error" role="alert">{err}</div>}
       </div>
       <div className="table-wrap catalog-scroll" role="region" aria-label="Danh sách bài tập" tabIndex={0}>
-        <table className={blind?'catalog-grid hide-topic':'catalog-grid'}><thead><tr>
+        <UiTable embedded className={blind?'catalog-grid hide-topic':'catalog-grid'}><thead><tr>
           {columns.map(([key,label])=><th key={key} scope="col"
             aria-sort={sort.key===key?(sort.descending?'descending':'ascending'):undefined}
             title={key==='ac'?'Số lượt nộp đạt AC':key==='rate'?'Tỷ lệ lượt nộp đạt AC':'Sắp xếp theo '+label}>
-            <button onClick={()=>sortBy(key)}>{label}{sort.key===key&&(sort.descending?<ChevronDown size={13}/>:<ChevronUp size={13}/>)}</button>
-          </th>)}</tr></thead><tbody>{rows.slice((currentPage-1)*15,currentPage*15).map(p=>{
+            <UiButton variant="embedded" size="embedded" onClick={()=>sortBy(key)}>{label}{sort.key===key&&(sort.descending?<ChevronDown size={13}/>:<ChevronUp size={13}/>)}</UiButton>
+          </th>)}</tr></thead><tbody>{table.getRowModel().rows.map(({original:p})=>{
           const href='#/problem/'+encodeURIComponent(p.code)
           const saved=p.lists.includes(list||'Đã lưu')
           return <tr key={p.code}>
@@ -236,26 +247,30 @@ export default function Catalog({user,requireLogin}:PageProps) {
               {p.status==='solved'?<span className="catalog-check" title="Bạn đã giải"><CheckCircle2 size={14}/><span className="visually-hidden">Đã giải</span></span>:
                 p.status==='tried'&&<span title="Bạn đã thử"><CircleDashed size={14}/><span className="visually-hidden">Đã thử</span></span>}
               <Level level={p.difficulty}/>
-              <button className={'catalog-save'+(saved?' saved':'')} disabled={saving!==null} title={saved?'Bỏ lưu':'Lưu bài'} aria-pressed={saved} aria-label={(saved?'Bỏ lưu ':'Lưu ')+p.title} onClick={()=>save(p)}>
-                <Bookmark size={16} fill={saved?'currentColor':'none'}/></button>
+              <UiButton variant="embedded" size="embedded" className={'catalog-save'+(saved?' saved':'')} disabled={saving!==null} title={saved?'Bỏ lưu':'Lưu bài'} aria-pressed={saved} aria-label={(saved?'Bỏ lưu ':'Lưu ')+p.title} onClick={()=>save(p)}>
+                <Bookmark size={16} fill={saved?'currentColor':'none'}/></UiButton>
             </div></td>
             <td>{blind?'—':p.topic}</td><td>{p.points}<span className="mobile-unit"> điểm</span></td>
-            <td><span className="mobile-unit">{p.total?'Đúng ':''}</span>{p.total?(100*ratio(p)).toFixed(1)+'%':<span title="Chưa có bài nộp"><span className="mobile-unit">Chưa có bài nộp</span><span className="desktop-unit">—</span></span>}</td>
+            <td><span className="mobile-unit">{p.total?'Đúng ':''}</span>{p.total?<span className="ac-rate" title={p.ac+' / '+p.total+' lượt nộp đạt AC'}>
+              {(100*ratio(p)).toFixed(1)}%
+              <span aria-hidden="true"><i style={{width:100*ratio(p)+'%'}}/></span>
+            </span>:<span title="Chưa có bài nộp"><span className="mobile-unit">Chưa có bài nộp</span><span className="desktop-unit">—</span></span>}</td>
             <td>{p.ac}<span className="mobile-unit"> lượt đúng</span></td>
           </tr>
-        })}</tbody></table>
+        })}</tbody></UiTable>
       </div>
       {pages>1&&<div className="row between pager">
-        <button className="btn" disabled={currentPage===1} onClick={()=>{turn(currentPage-1);window.scrollTo(0,0)}}>Trang trước</button>
-        <small>{currentPage} / {pages}</small>
-        <button className="btn" disabled={currentPage===pages} onClick={()=>{turn(currentPage+1);window.scrollTo(0,0)}}>Trang sau</button>
+        <UiButton variant="outline" size="default" className="btn" disabled={currentPage===1} onClick={()=>{turn(currentPage-1);window.scrollTo(0,0)}}>Trang trước</UiButton>
+        <small role="status">Trang {currentPage} / {pages}</small>
+        <UiButton variant="outline" size="default" className="btn" disabled={currentPage===pages} onClick={()=>{turn(currentPage+1);window.scrollTo(0,0)}}>Trang sau</UiButton>
       </div>}
-      {!rows.length&&!error&&<div className="empty catalog-empty" role="status">
-        {!data?'Đang tải kho bài…':filtered?<><SearchX/><b>Không tìm thấy bài phù hợp</b>
+      {!data&&!error&&<Pending label="Đang tải kho bài…"/>}
+      {data&&!rows.length&&!error&&<div className="empty catalog-empty" role="status">
+        {filtered?<><SearchX/><b>Không tìm thấy bài phù hợp</b>
           <span>{invalidRange?'Kiểm tra lại khoảng điểm.':'Thử bỏ bớt điều kiện hoặc tìm bằng mã bài.'}</span>
-          <button className="btn" onClick={()=>{reset();search.current?.focus()}}>Tìm lại từ đầu</button></>:list?<><Bookmark/>
+          <UiButton variant="outline" size="default" className="btn" onClick={()=>{reset();search.current?.focus()}}>Tìm lại từ đầu</UiButton></>:list?<><Bookmark/>
           <b>Danh sách này chưa có bài</b><span>Chọn biểu tượng đánh dấu bên cạnh tên bài để lưu.</span>
-          <button className="btn" onClick={()=>setList('')}>Xem kho bài tập</button></>:<><BookOpen/>Kho bài đang được cập nhật.</>}
+          <UiButton variant="outline" size="default" className="btn" onClick={()=>setList('')}>Xem kho bài tập</UiButton></>:<><BookOpen/>Kho bài đang được cập nhật.</>}
       </div>}
     </section>
     </div>

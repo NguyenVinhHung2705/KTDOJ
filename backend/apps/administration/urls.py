@@ -1,4 +1,3 @@
-from django.contrib import admin
 from django.contrib.auth.models import User
 from datetime import timedelta
 
@@ -9,9 +8,11 @@ from django.urls import include, path
 from apps.problems.models import Topic, Problem
 from apps.submissions.models import Run, Submission
 from common.api import endpoint, fail, text
+from .crawl import crawls, control
 from .models import Audit
-from .navigation import sections
+from .resources import collection, detail, sections
 from .polygon import read_package
+from .search import search
 
 
 @endpoint()
@@ -26,7 +27,7 @@ def overview(request):
     for key in ("wait", "runtime"):
         value = metrics[key]
         metrics[key] = round(value.total_seconds(), 3) if value is not None else None
-    return {"sections": sections(admin.site.get_app_list(request._request)),
+    return {"sections": sections(request._request),
             "metrics": metrics, "users":User.objects.count(), "problems":Problem.objects.count(),
             "submissions":Submission.objects.filter(preview=False).count(),
             "runs":list(Run.objects.values("state").annotate(count=Count("id"))),
@@ -64,6 +65,12 @@ def polygon(request):
 
 
 urlpatterns = [
+    path("manage/resources/<str:key>/", collection),
+    path("manage/resources/<str:key>/new/", detail),
+    path("manage/resources/<str:key>/<int:pk>/", detail),
+    path("search/", search),
+    path("manage/imports/crawls/", crawls),
+    path("manage/imports/crawls/<uuid:pk>/", control),
     path("manage/imports/", include("apps.administration.imports")),
     path("manage/", overview), path("manage/polygon/", polygon),
 ]

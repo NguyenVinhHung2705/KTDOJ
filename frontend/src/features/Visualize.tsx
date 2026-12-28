@@ -1,3 +1,7 @@
+import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
+import {Input as UiInput} from '@/components/ui/input'
+import {Button as UiButton} from '@/components/ui/button'
+import {Textarea as UiTextarea} from '@/components/ui/textarea'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
 import ArrayStage from './ArrayStage'
@@ -5,13 +9,15 @@ import ArrayMemory, { type Access, type Value } from './ArrayMemory'
 import { languages, samples } from './traceSamples'
 import {
   ArrowRight, BarChart3, Code2,
-  Layers, Pencil, Play, RotateCcw, Shuffle, Terminal,
+  Columns2, Layers, Play, RotateCcw, Shuffle, Terminal,
 } from 'lucide-react'
 import { api, type PageProps } from '../api/client'
 import './Visualize.css'
 
 import { usePlayback, Controls, Source, type Visit } from './Playback'
 import Library from './Library'
+import TraceStudio from './TraceStudio'
+import CompareSort from './CompareSort'
 
 const algorithms = {
   bubble: {
@@ -237,20 +243,20 @@ function Demo({ active }: { active: boolean }) {
   return <div className="vz-stack" hidden={!active}>
     <div className="card vz-options">
       <label className="field">Thuật toán
-        <select value={type} onChange={e => change(e.target.value as Algorithm)}>
+        <UiNativeSelect inline value={type} onChange={e => change(e.target.value as Algorithm)}>
           {Object.entries(algorithms).map(([key, item]) => <option value={key} key={key}>{item.name}</option>)}
-        </select>
+        </UiNativeSelect>
       </label>
       <label className="field vz-grow">Mảng đầu vào · tối đa 14 số từ 1 đến 99
-        <input value={raw} maxLength={90} onChange={e => setRaw(e.target.value)} placeholder="Ví dụ 8 2 6 4" />
+        <UiInput value={raw} maxLength={90} onChange={e => setRaw(e.target.value)} placeholder="Ví dụ 8 2 6 4" />
       </label>
       {binary && <label className="field vz-target">Cần tìm
-        <input inputMode="numeric" maxLength={2} value={target} onChange={e => setTarget(e.target.value)} />
+        <UiInput inputMode="numeric" maxLength={2} value={target} onChange={e => setTarget(e.target.value)} />
       </label>}
       <div className="row">
-        <button className="btn" onClick={randomize}><Shuffle /> Ngẫu nhiên</button>
-        <button className="btn vz-icon" aria-label="Đặt lại dữ liệu mẫu" title="Đặt lại dữ liệu mẫu"
-          onClick={() => change(type)}><RotateCcw /></button>
+        <UiButton variant="outline" size="default" className="btn" onClick={randomize}><Shuffle /> Ngẫu nhiên</UiButton>
+        <UiButton variant="outline" size="default" className="btn vz-icon" aria-label="Đặt lại dữ liệu mẫu" title="Đặt lại dữ liệu mẫu"
+          onClick={() => change(type)}><RotateCcw /></UiButton>
       </div>
     </div>
     {error && <div role="alert" className="error">{error}</div>}
@@ -259,13 +265,22 @@ function Demo({ active }: { active: boolean }) {
 }
 
 type Frame = { id: number; name: string; vars: Record<string, Value> }
-type Snapshot = {
+export type Snapshot = {
   frames: Frame[]; heap: Record<string, Value[]>; output: string; read: number; result?: Value
 }
-type Trace = {
+export type Operation = { op: string; a: number; b: number | null; value: number | boolean | null }
+export type TraceEvent = Visit & {
+  before: number; after: number; kind: string; frame: number; accesses?: Access
+  reads?: Record<string, Record<string, boolean>>; operations?: Operation[]
+  comparisons?: number; swaps?: number; builtins?: number; condition?: boolean; truncated?: boolean
+  structures?: Record<string, 'stack' | 'queue' | 'matrix' | 'characters'>
+  coordinate?: { action:'push'|'pop'; queue:number; row:number; column:number }
+  grouped?: number; loops?: number
+}
+export type Trace = {
   schema: string; id: string; owner: number; status: 'complete' | 'error' | 'partial'
-  manifest: { runtime: string; input: string; code: string }
-  events: (Visit & { before: number; after: number; kind: string; frame: number; accesses?: Access })[]
+  manifest: { runtime: string; input: string; code: string; compact_grid?: boolean; compact_steps?: boolean }
+  events: TraceEvent[]
   lines: number[]; states: Snapshot[]
   error: null | { message: string; line: number; column: number; kind: 'limit' | 'runtime' | 'syntax' | 'unsupported' }
 }
@@ -318,8 +333,8 @@ function Memory({ before, after, returned, accesses, python }: {
     <div className="vz-between">
       <h3>Trạng thái</h3>
       <div className="vz-switch">
-        <button aria-pressed={prior} onClick={() => setPrior(true)}>Trước bước</button>
-        <button aria-pressed={!prior} onClick={() => setPrior(false)}>Sau bước</button>
+        <UiButton variant="embedded" size="embedded" aria-pressed={prior} onClick={() => setPrior(true)}>Trước bước</UiButton>
+        <UiButton variant="embedded" size="embedded" aria-pressed={!prior} onClick={() => setPrior(false)}>Sau bước</UiButton>
       </div>
     </div>
     {!!objects.length && <>
@@ -338,10 +353,10 @@ function Memory({ before, after, returned, accesses, python }: {
     </>}
     <h4><Layers /> Ngăn xếp lời gọi · {frames.length}</h4>
     <div className="vz-frames">
-      {frames.map(f => <button key={f.id} aria-pressed={frame === f}
+      {frames.map(f => <UiButton variant="embedded" size="embedded" key={f.id} aria-pressed={frame === f}
         onClick={() => setSelection(selection === f.id ? null : f.id)}>
         {f.name} <small>#{f.id}</small>
-      </button>)}
+      </UiButton>)}
     </div>
     <div className="vz-hint">{selection !== null && selection === frame.id
       ? 'Đã ghim phạm vi. Chọn lại để theo dõi đỉnh ngăn xếp.' : 'Đang theo dõi đỉnh ngăn xếp. Chọn khung để xem biến.'}</div>
@@ -364,17 +379,14 @@ function Memory({ before, after, returned, accesses, python }: {
   </div>
 }
 
-function Replay({ data, code, input, edit, active }: { data: Trace; code: string; input: string; edit: () => void; active: boolean }) {
+function Replay({ data, code, input, edit, active, rerun, busy, failure }: {
+  data: Trace; code: string; input: string; edit: () => void; active: boolean
+  rerun: (s: string) => void; busy: boolean; failure: string
+}) {
   const p = usePlayback(data.events, active)
   const event = data.events[p.at]
-  return <div className="vz-stack">
-    <div className="vz-between">
-      <div className="row">
-        <span className="muted">{languages.find(item => item.runtime === data.manifest.runtime)?.label}</span>
-      </div>
-      <button className="btn" onClick={edit}><Pencil /> Sửa mã và đầu vào</button>
-    </div>
-    <Message data={data} />
+  return <TraceStudio {...{data, code, input, edit, active, rerun, busy, failure}} player={p}
+    error={<Message data={data} />}>
     <div className="vz-replay">
       <div className="card vz-code">
         <Source player={p} code={code} lines={data.lines} />
@@ -384,7 +396,7 @@ function Replay({ data, code, input, edit, active }: { data: Trace; code: string
       </div>
       <Memory accesses={event.accesses} python={data.manifest.runtime === 'python-mini-1'} before={data.states[event.before]} after={data.states[event.after]} returned={event.kind === 'return'} />
     </div>
-  </div>
+  </TraceStudio>
 }
 
 type StudioProps = Pick<PageProps, 'user' | 'requireLogin'> & { active: boolean }
@@ -426,17 +438,18 @@ function Studio({ user, requireLogin, active }: StudioProps) {
     clear()
     setDrafts(all => all.map((item, i) => sample === i ? { ...item, ...change } : item))
   }
-  async function run() {
+  async function run(nextInput = input) {
     if (!user) {
       try { sessionStorage.setItem('ktdoj-visualize-login', '1') } catch { /* Storage may be disabled. */ }
       return requireLogin()
     }
     if (busy) return
-    clear()
+    setFailure('')
     setBusy(true)
     try {
-      const result = await api<Trace>('visualization/trace', { code, input, runtime })
+      const result = await api<Trace>('visualization/trace', { code, input: nextInput, runtime })
       if (!compatible(result, user.id, code, runtime)) throw new Error('Bản ghi thiếu dữ liệu hoặc sai phiên bản. Hãy tạo lại.')
+      if (nextInput !== input) setDrafts(all => all.map((item, i) => sample === i ? { ...item, input: nextInput } : item))
       setRecord(result)
     } catch (error) {
       setFailure((error as Error).message || 'Chưa tạo được bản ghi. Vui lòng thử lại.')
@@ -445,24 +458,24 @@ function Studio({ user, requireLogin, active }: StudioProps) {
     }
   }
   if (record && record.events.length) return <div hidden={!active}>
-    <Replay key={record.id} active={active} data={record} code={code} input={input} edit={clear} />
+    <Replay key={record.id} active={active} data={record} code={code} input={input} edit={clear} rerun={run} busy={busy} failure={failure} />
   </div>
   if (!active) return null
   return <div className="vz-editor">
     <div className="card">
       <div className="vz-between">
         <div className="vz-switch" role="group" aria-label="Ngôn ngữ trực quan hóa">
-          {languages.map(lang => <button key={lang.runtime} disabled={busy}
+          {languages.map(lang => <UiButton variant="embedded" size="embedded" key={lang.runtime} disabled={busy}
             aria-pressed={runtime === lang.runtime}
             onClick={() => {
               if (lang !== language) choose(selected.current.get(lang.runtime) ?? samples.findIndex(s => s.language === lang))
-            }}>{lang.label}</button>)}
+            }}>{lang.label}</UiButton>)}
         </div>
-        <select aria-label="Thư viện mã mẫu" value={sample} disabled={busy}
+        <UiNativeSelect inline aria-label="Thư viện mã mẫu" value={sample} disabled={busy}
           onChange={e => choose(Number(e.target.value))}>
           {samples.map((entry, i) => entry.language === language &&
             <option key={entry.name} value={i}>{entry.name}</option>)}
-        </select>
+        </UiNativeSelect>
       </div>
       <div className="vz-editor-box">
         <CodeMirror key={sample} aria-label={'Mã nguồn ' + language.label} value={code} extensions={extensions}
@@ -471,25 +484,26 @@ function Studio({ user, requireLogin, active }: StudioProps) {
       </div>
       <div className="vz-between">
         <span className="vz-hint">{code.length} / 4.096 ký tự · tối đa 160 dòng</span>
-        {user && <button className="btn" disabled={busy} onClick={() => update(samples[sample])}><RotateCcw /> Mã mẫu</button>}
+        {user && <UiButton variant="outline" size="default" className="btn" disabled={busy} onClick={() => update(samples[sample])}><RotateCcw /> Mã mẫu</UiButton>}
       </div>
     </div>
     <div className="card vz-run">
       <label className="field">Đầu vào
-        <textarea value={input} rows={4} readOnly={!user || busy} placeholder={language.label === 'Python' ? 'Mỗi lần đọc dùng một dòng' : 'Các số nguyên cách nhau bằng khoảng trắng'}
+        <UiTextarea value={input} rows={4} readOnly={!user || busy} placeholder={language.label === 'Python' ? 'Mỗi lần đọc dùng một dòng' : 'Nhập dữ liệu theo định dạng của chương trình'}
           maxLength={1024} onChange={e => update({ input: e.target.value })} />
       </label>
       {record && <Message data={record} />}
       {failure && <div role="alert" className="error">{failure}</div>}
       {code.length > 4096 && <div className="error">Mã nguồn dài quá 4.096 ký tự.</div>}
-      <button className="btn primary" onClick={run} disabled={busy || !code.trim() || code.length > 4096}>
+      <UiButton variant="default" size="default" className="btn primary" onClick={() => run()} disabled={busy || !code.trim() || code.length > 4096}>
         <Play />{busy ? 'Đang tạo bản ghi…' : user ? 'Tạo bản ghi' : 'Đăng nhập để viết và chạy mã'}
-      </button>
+      </UiButton>
       <details className="vz-note">
         <summary>Cú pháp và giới hạn {language.label}</summary>
         <p>{language.input}</p>
         <p>{language.help}</p>
-        {language.label !== 'Python' && <p>Dùng #define cho kiểu, hằng số hoặc macro có tham số. Viết mỗi định nghĩa và mỗi lần gọi trên một dòng.</p>}
+        {language.label !== 'Python' && <p>Hỗ trợ <code>#define</code> và <code>#undef</code>. Dùng <code>{'\\'}</code> ở cuối dòng để nối dòng, <code>#</code> để tạo chuỗi và <code>##</code> để ghép tên hoặc số nguyên. Đặt điểm dừng ở dòng gọi macro.</p>}
+        {language.runtime === 'cpp17-mini-1' && <p>Có thể giữ hàm mẫu không dùng và cấu hình <code>fastIO</code>. Hãy tắt chuyển hướng tệp bằng <code>if (0)</code> và nhập số vào ô Đầu vào. Máy mô phỏng không đọc hoặc ghi tệp.</p>}
         <p>Tối đa 500 bước, 20 khung gọi, 64 ô mỗi mảng, 1.024 ký tự đầu vào và 2.048 ký tự đầu ra.</p>
       </details>
     </div>
@@ -498,6 +512,7 @@ function Studio({ user, requireLogin, active }: StudioProps) {
 
 export default function Visualize({ user, requireLogin, parts }: PageProps) {
   const [quick,setQuick]=useState(false)
+  const [compare,setCompare]=useState(false)
   const [custom, setCustom] = useState(() => {
     try { return !!user && sessionStorage.getItem('ktdoj-visualize-login') === '1' }
     catch { return false }
@@ -513,13 +528,15 @@ export default function Visualize({ user, requireLogin, parts }: PageProps) {
         <h1>Trực quan hóa</h1>
       </div>
       <div className="vz-switch" role="group" aria-label="Chế độ trực quan hóa">
-        <button aria-pressed={!custom&&!quick} onClick={()=>{setQuick(false);setCustom(false)}}><BarChart3 /> Thuật toán</button>
-        <button aria-pressed={!custom&&quick} onClick={()=>{setQuick(true);setCustom(false)}}><Layers /> Mô phỏng nhanh</button>
-        <button aria-pressed={custom} onClick={() => setCustom(true)}><Code2 /> Mã của bạn</button>
+        <UiButton variant="embedded" size="embedded" aria-pressed={!custom&&!quick&&!compare} onClick={()=>{setCompare(false);setQuick(false);setCustom(false)}}><BarChart3 /> Thuật toán</UiButton>
+        <UiButton variant="embedded" size="embedded" aria-pressed={!custom&&quick&&!compare} onClick={()=>{setCompare(false);setQuick(true);setCustom(false)}}><Layers /> Mô phỏng nhanh</UiButton>
+        <UiButton variant="embedded" size="embedded" aria-pressed={custom} onClick={() => {setCompare(false);setCustom(true)}}><Code2 /> Mã của bạn</UiButton>
+        <UiButton variant="embedded" size="embedded" aria-pressed={compare} onClick={() => {setCompare(true);setCustom(false)}}><Columns2 /> So sánh</UiButton>
       </div>
     </div>
-    {!custom&&!quick&&<Library slug={parts[1]||'bubble-sort'}/>}
-    <Demo active={!custom&&quick} />
+    {!custom&&!quick&&!compare&&<Library slug={parts[1]||'bubble-sort'}/>}
+    <Demo active={!custom&&quick&&!compare} />
+    {compare && <CompareSort />}
     <Studio key={user?.id ?? 'guest'} user={user} requireLogin={requireLogin} active={custom} />
   </div>
 }

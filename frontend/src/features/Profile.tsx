@@ -1,3 +1,9 @@
+import {Button as UiButton} from '@/components/ui/button'
+import {Input as UiInput} from '@/components/ui/input'
+import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
+import {Table as UiTable} from '@/components/ui/table'
+import { Pending } from '../Feedback'
+import './Profile.css'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight, BookOpen, CalendarDays, Check, CheckCheck, ChevronRight, CircleCheck, ClipboardCheck,
@@ -13,7 +19,7 @@ type Submission=Exercise & {id:number;created:string;language:string;verdict:str
 export type ProfileData={
   username:string; name:string; avatar_url:string|null; bio:string; joined:string; today:string
   solved:number; solved_rank:number|null; total:number; ac:number; partial:number; attempting:number
-  practice:{level:string;solved:number;total:number}[]
+  practice:{level:string;solved:number;total:number;beats:number|null}[]
   rating:number|null; level:string|null; rating_rank:number|null; distribution:Record<string,number>
   history:{contest:number;title:string;end:string;rank:number;rating:number}[]
   pp:number; breakdown:(Exercise & {points:number;weight:number})[]
@@ -60,12 +66,12 @@ function Identity({p,user,refresh}:{p:ProfileData} & Pick<PageProps,'user'|'refr
       <div className="pf-actions">
         {own?<a href="#/account"><PenLine size={15}/>Chỉnh sửa hồ sơ</a>
         :<a href={submissionUrl(p)}><ClipboardCheck size={16}/>Xem bài nộp</a>}
-        <button title="Sao chép liên kết hồ sơ" aria-label="Sao chép liên kết hồ sơ" onClick={async()=>{
+        <UiButton variant="embedded" size="embedded" title="Sao chép liên kết hồ sơ" aria-label="Sao chép liên kết hồ sơ" onClick={async()=>{
           try{await navigator.clipboard.writeText(url);state('copied')}catch{state('failed')}
-        }}>{copy==='copied'?<Check size={17}/>:<Share2 size={17}/>}</button>
+        }}>{copy==='copied'?<Check size={17}/>:<Share2 size={17}/>}</UiButton>
       </div>
       {copy==='copied'&&<small role="status">Đã sao chép liên kết</small>}
-      {copy==='failed'&&<input aria-label="Liên kết hồ sơ" value={url} readOnly onFocus={e=>e.target.select()}/>}
+      {copy==='failed'&&<UiInput aria-label="Liên kết hồ sơ" value={url} readOnly onFocus={e=>e.target.select()}/>}
       {own&&<a href="#/learn" className="pf-learn"><Route size={16}/>Lộ trình của tôi<ChevronRight size={14}/></a>}
     </section>
     <section className="pf-summary"><h2>Thống kê luyện tập</h2>
@@ -113,9 +119,9 @@ function Activity({p}:{p:ProfileData}){
   const describe=(date:string)=>date.split('-').reverse().join('/')+' · '+(p.activity[date]||0)+' lượt nộp · '+(p.days[date]||0)+' AC'
   return <section className="pf-card pf-activity" aria-label="Lịch hoạt động">
     <div className="pf-between"><h2><strong>{number(count)}</strong> lượt nộp {year?'năm '+year:'trong 365 ngày qua'}</h2>
-      <select aria-label="Năm hoạt động" value={year} onChange={e=>{setYear(e.target.value);pick('')}}>
+      <UiNativeSelect inline aria-label="Năm hoạt động" value={year} onChange={e=>{setYear(e.target.value);pick('')}}>
         <option value="">Hiện tại</option>{years.map(y=><option key={y}>{y}</option>)}
-      </select>
+      </UiNativeSelect>
     </div>
     <div className="pf-streak">
       <span>Ngày hoạt động <b>{active}</b></span>
@@ -160,23 +166,23 @@ function Records({p}:{p:ProfileData}){
   const empty=(label:string)=><div className="pf-empty"><BookOpen size={20}/>{label}</div>
   return <section className="pf-card pf-records">
     <div className="pf-between"><div className="pf-tabs" role="group" aria-label="Hoạt động cá nhân">
-      {tabs.map(([id,title,Icon])=><button key={id} aria-pressed={tab===id} onClick={()=>choose(id)}>
-        <Icon size={16}/>{title}</button>)}
+      {tabs.map(([id,title,Icon])=><UiButton variant="embedded" size="embedded" key={id} aria-pressed={tab===id} onClick={()=>choose(id)}>
+        <Icon size={16}/>{title}</UiButton>)}
     </div><a className="pf-all" href={submissionUrl(p)}>Tất cả bài nộp <ChevronRight size={15}/></a></div>
-    {tab==='rating'?p.history.length?<div className="pf-table"><table>
+    {tab==='rating'?p.history.length?<div className="pf-table"><UiTable embedded>
       <thead><tr><th>Kỳ thi</th><th>Hạng</th><th>Rating</th><th>Thay đổi</th></tr></thead>
       <tbody>{p.history.map((event,i)=>{
         const delta=i?event.rating-p.history[i-1].rating:null
         return <tr key={event.contest}><td><a href={'#/contests/'+event.contest}>{event.title}</a></td>
           <td>#{event.rank}</td><td>{event.rating}</td><td>{delta==null?'—':(delta>0?'+':'')+delta}</td></tr>
-      }).reverse()}</tbody></table></div>:empty('Chưa có kỳ thi tính rating.')
+      }).reverse()}</tbody></UiTable></div>:empty('Chưa có kỳ thi tính rating.')
     :tab==='pp'?<>
       <details><summary>Cách tính điểm luyện tập · {number(p.pp)} PP</summary>
         <p>Tính tối đa 300 bài có điểm cao nhất. Trọng số mỗi vị trí bằng 98,514% vị trí trước. Mỗi bài đạt AC được cộng 0,05 điểm.</p>
       </details>
-      {!!p.breakdown.length&&<div className="pf-table"><table><thead><tr><th>Bài tập</th><th>Điểm tốt nhất</th><th>Trọng số</th><th>Đóng góp</th></tr></thead>
+      {!!p.breakdown.length&&<div className="pf-table"><UiTable embedded><thead><tr><th>Bài tập</th><th>Điểm tốt nhất</th><th>Trọng số</th><th>Đóng góp</th></tr></thead>
         <tbody>{p.breakdown.map(s=><tr key={s.code}><td>{problem(s)}</td><td>{s.points}</td><td>{s.weight.toFixed(4)}</td><td>{(s.weight*s.points).toFixed(3)}</td></tr>)}</tbody>
-      </table></div>}
+      </UiTable></div>}
     </>:tab==='comments'?p.comments.length?p.comments.map(c=><div className="pf-record" key={c.id}>
       <a href={'#/problem/'+encodeURIComponent(c.problem__code)+'?discussion=1'}>{c.problem__title}</a>{stamp(c.created)}
     </div>):empty('Chưa có bình luận công khai.')
@@ -192,8 +198,7 @@ function Records({p}:{p:ProfileData}){
 
 export default function Profile({parts,user,refresh}:PageProps){
   const {data:p,error,reload}=useApi<ProfileData>('profile/'+encodeURIComponent(parts[1]))
-  if(!p)return <div className={error?'error':'empty'}>{error||'Đang tải hồ sơ…'}
-    {error&&<button onClick={reload}>Thử lại</button>}</div>
+  if(!p)return <Pending error={error} retry={reload} label="Đang tải hồ sơ…"/>
   return <div className="pf-layout">
     <Identity p={p} user={user} refresh={refresh}/>
     <div className="pf-stats">

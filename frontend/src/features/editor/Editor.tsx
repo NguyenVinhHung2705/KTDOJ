@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import {Modal} from '@/components/Modal'
+import {Button as UiButton} from '@/components/ui/button'
+import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
 import { EditorState, Prec, type Extension } from '@codemirror/state'
 import { keymap, tooltips } from '@codemirror/view'
@@ -51,25 +54,25 @@ export function useEditorPreferences(owner:number) {
 }
 
 type DialogProps={
-  dialog:RefObject<HTMLDialogElement|null>
+  close:()=>void
   language:Language
   prefs:ReturnType<typeof useEditorPreferences>
 }
 
-export function EditorSettings({dialog,language,prefs}:DialogProps) {
+export function EditorSettings({close,language,prefs}:DialogProps) {
   const value=prefs.all[language]
   const update=(patch:Partial<Preferences>)=>prefs.change(language,{...value,...patch})
-  return <dialog ref={dialog} className="sd-editor-settings" aria-label="Cài đặt trình soạn thảo">
+  return <Modal className="sd-editor-settings" title="Cài đặt trình soạn thảo" close={close}>
     <div className="row between">
       <h2>Trình soạn thảo</h2>
-      <button className="icon" aria-label="Đóng" onClick={()=>dialog.current?.close()}><X size={17}/></button>
+      <UiButton variant="ghost" size="icon" className="icon" aria-label="Đóng" onClick={()=>close()}><X size={17}/></UiButton>
     </div>
     <p>Áp dụng cho <b>{languageName(language)}</b> ở mọi bài tập trên trình duyệt này.</p>
     <div className="sd-options">
       <label>Số dấu cách mỗi lần thụt
-        <select value={value.spaces} onChange={event=>update({spaces:Number(event.target.value)})}>
+        <UiNativeSelect inline value={value.spaces} onChange={event=>update({spaces:Number(event.target.value)})}>
           {widths.map(n=><option key={n} value={n}>{n}</option>)}
-        </select>
+        </UiNativeSelect>
       </label>
       {switches.map(([key,label])=><label key={key}>{label}
         <input type="checkbox" checked={value[key]} onChange={event=>update({[key]:event.target.checked})}/>
@@ -83,10 +86,10 @@ export function EditorSettings({dialog,language,prefs}:DialogProps) {
     </div>
     {prefs.unsaved&&<p role="status">Trình duyệt chỉ giữ thay đổi trong trang này.</p>}
     <div className="row between">
-      <button className="link" onClick={()=>update(defaults)}><RotateCcw size={14}/>Đặt lại mặc định</button>
-      <button className="btn primary" onClick={()=>dialog.current?.close()}><Check size={15}/>Xong</button>
+      <UiButton variant="link" size="default" className="link" onClick={()=>update(defaults)}><RotateCcw size={14}/>Đặt lại mặc định</UiButton>
+      <UiButton variant="default" size="default" className="btn primary" onClick={()=>close()}><Check size={15}/>Xong</UiButton>
     </div>
-  </dialog>
+  </Modal>
 }
 
 const modes:Partial<Record<Language,Extension>>={CPP17:cpp(),PY3:python()}

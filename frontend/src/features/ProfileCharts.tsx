@@ -1,4 +1,6 @@
-import { useId, useRef, useState } from 'react'
+import {Modal} from '@/components/Modal'
+import {Button as UiButton} from '@/components/ui/button'
+import { useId, useState } from 'react'
 import { ArrowRight, BadgeCheck, BookOpen, Check, Code2, Crown, Flame, LockKeyhole, Medal, Shield, Star, Target, Trophy, X, Zap } from 'lucide-react'
 import type { ProfileData } from './Profile'
 
@@ -86,26 +88,48 @@ export function Rating({p}:Props){
 
 export function Practice({p}:Props){
   const total=p.practice.reduce((n,item)=>n+item.total,0)
+  const [hover,setHover]=useState<number|null>(null)
+  const [choice,setChoice]=useState<number|null>(null)
+  const active=hover??choice
+  const selected=active===null?null:p.practice[active]
+  const percent=selected?.beats?.toFixed(2).split('.')
   return <section className="pf-card pf-practice" aria-label="Tiến độ luyện tập">
     <div className="pf-dial">
       <svg viewBox="0 0 180 180" aria-hidden="true">
-        {p.practice.map(({level,solved,total},i)=>{
-          const progress=total?solved/total:0
+        {selected&&<circle cx="90" cy="90" r="79" pathLength="360" transform="rotate(135 90 90)"
+          stroke="var(--pf-hover)" strokeLinecap="round" strokeWidth="6" fill="none" strokeDasharray="264 360"/>}
+        {p.practice.map(({level,solved,total,beats},i)=>{
+          const progress=selected?(active===i?(beats??0)/100:0):(total?solved/total:0)
           return <g key={level} className={'pf-level-'+i} transform={'rotate('+(135+90*i)+' 90 90)'}
             stroke="currentColor" strokeLinecap="round" strokeWidth="6" fill="none">
-            <circle cx="90" cy="90" r="79" pathLength="360" strokeDasharray="84 276" opacity=".22"/>
-            {progress>0&&<circle cx="90" cy="90" r="79" pathLength="360" strokeDasharray={84*progress+' 360'}/>}
+            {!selected&&<circle cx="90" cy="90" r="79" pathLength="360" strokeDasharray="84 276" opacity=".22"/>}
+            <circle className="pf-progress" cx="90" cy="90" r="79" pathLength="360" opacity={progress?1:0}
+              strokeDasharray={84*progress+' 360'}/>
           </g>
         })}
       </svg>
-      <div><strong>{number(p.solved)}</strong><small>/{number(total)}</small>
-        <div><Check color="var(--pf-green)" size={14}/> Đã giải</div></div>
+      {selected?<div className="pf-comparison">
+        {percent?<><div>Vượt qua</div><strong>{percent[0]}</strong><span>.{percent[1]}%</span></>
+          :<div>Chưa đủ dữ liệu</div>}
+      </div>:<div><strong>{number(p.solved)}</strong><small>/{number(total)}</small>
+        <div><Check color="var(--pf-green)" size={14}/> Đã giải</div></div>}
       <small>{number(p.attempting)} đang làm</small>
     </div>
-    <div className="pf-levels">
-      {p.practice.map(({level,solved,total},i)=><div key={level}>
+    <div className="pf-levels" onKeyDown={e=>{if(e.key==='Escape'){setHover(null);setChoice(null)}}}>
+      {p.practice.map(({level,solved,total,beats},i)=><UiButton variant="embedded" size="embedded" type="button" key={level}
+        aria-pressed={active===i}
+        aria-label={level+', đã giải '+solved+'/'+total+(beats==null?', chưa đủ dữ liệu so sánh':', vượt qua '+beats.toFixed(2)+'% học viên khác')}
+        onPointerEnter={e=>{if(e.pointerType==='mouse')setHover(i)}}
+        onPointerLeave={()=>setHover(null)}
+        onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))setChoice(i)}}
+        onBlur={()=>setChoice(null)}
+        onClick={e=>{
+          if(hover!==null)return
+          e.currentTarget.focus({preventScroll:true})
+          setChoice(choice===i?null:i)
+        }}>
         <span className={'pf-level-'+i}>{level}</span><b>{number(solved)}/{number(total)}</b>
-      </div>)}
+      </UiButton>)}
     </div>
   </section>
 }
@@ -149,23 +173,23 @@ function Emblem({item}:{item:Badge}){
 }
 
 export function Achievements({p}:Props) {
-  const ref=useRef<HTMLDialogElement>(null)
+  const [open,toggle]=useState(false)
   const list=milestones(p)
   const earned=list.filter(b=>b.won), locked=list.filter(b=>!b.won)
   const featured=[...earned.slice(-3).reverse(),...locked].slice(0,3)
   return <section className="pf-card pf-badges">
-    <button className="pf-between" aria-label="Xem tất cả huy hiệu" onClick={()=>ref.current?.showModal()}>
-      <span><small>Huy hiệu</small><strong>{earned.length}</strong></span><ArrowRight size={22}/></button>
+    <UiButton variant="embedded" size="embedded" className="pf-between" aria-label="Xem tất cả huy hiệu" onClick={()=>toggle(true)}>
+      <span><small>Huy hiệu</small><strong>{earned.length}</strong></span><ArrowRight size={22}/></UiButton>
     <div className="pf-emblems">{featured.map(b=><Emblem key={b.title} item={b}/>)}</div>
     <small>{earned.length?'Huy hiệu nổi bật':'Huy hiệu tiếp theo'}</small>
     <b>{earned.length?featured[0].title:featured[0].hint}</b>
-    <dialog ref={ref} aria-label="Bộ sưu tập huy hiệu">
+    {open&&<Modal className="pf-collection" close={()=>toggle(false)} title="Bộ sưu tập huy hiệu">
       <div className="pf-between"><h2>Huy hiệu · {earned.length}/{list.length}</h2>
-        <button aria-label="Đóng" onClick={()=>ref.current?.close()}><X size={20}/></button></div>
+        <UiButton variant="embedded" size="embedded" aria-label="Đóng" onClick={()=>toggle(false)}><X size={20}/></UiButton></div>
       <div>{list.map(b=><div key={b.title}>
         <Emblem item={b}/><div><b>{b.title}</b><small>{b.hint}</small></div>
         {b.won?<Check size={18} color="var(--pf-green)" aria-label="Đã đạt"/>:<LockKeyhole size={15} aria-label="Chưa đạt"/>}
       </div>)}</div>
-    </dialog>
+    </Modal>}
   </section>
 }

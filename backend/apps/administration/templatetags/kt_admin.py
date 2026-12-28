@@ -2,10 +2,9 @@ from django import template
 from django.contrib.admin.templatetags.admin_list import result_list
 
 from ..display import LABELS
-from ..navigation import NAMES, sections
+from ..navigation import NAMES
 
 register = template.Library()
-register.filter("admin_sections", sections)
 
 
 @register.filter

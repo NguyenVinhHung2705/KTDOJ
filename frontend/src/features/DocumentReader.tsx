@@ -1,25 +1,48 @@
-import { useEffect, useRef, useState } from 'react'
-import { Archive, ChevronLeft, ChevronRight, Download, FileText, Minus, Plus, X } from 'lucide-react'
-import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
+import {Button as UiButton} from '@/components/ui/button'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Archive, BookOpen, Download, Paperclip, X } from 'lucide-react'
+import type { PDFDocumentProxy } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import PdfReader, { restoreReading } from './PdfReader'
 
-type DocumentFile = {id:number; filename:string}
+export type DocumentFile = {id:number; filename:string; title:string; author:string; viewer?:number}
 
 function DownloadFile({id,filename}:DocumentFile){
-  return <a className="btn" download={filename} href={'/api/knowledge/'+id+'/file/'} title={'Tải '+filename}>
-    <Download size={16}/>Tải về
+  return <a className="btn" download={filename} href={'/api/knowledge/'+id+'/file/'} title={'Tải '+filename} aria-label="Tải về">
+    <Download size={16}/><span>Tải về</span>
   </a>
 }
 
-export function Attachment(file:DocumentFile){
+export function Attachment({children,...file}:DocumentFile & {children:ReactNode}){
   const [open,setOpen]=useState(false)
-  const archive=/\.zip$/i.test(file.filename)
+  const format=file.filename.split('.').pop()?.toUpperCase()
+  const archive=format==='ZIP'
+  const reading=format==='PDF' ? restoreReading(file) : null
+  const resume=reading && reading.seen.includes(reading.page) && reading.page>1
+  const action=archive?'Xem danh sách tệp':resume?'Đọc tiếp trang '+reading.page:'Đọc tài liệu'
+  const show=()=>setOpen(true)
   return <div className="knowledge-attachment">
-    <button type="button" className="knowledge-open" aria-haspopup="dialog" onClick={()=>setOpen(true)}>
-      {archive?<Archive size={24}/>:<FileText size={24}/>}
-      <span>{file.filename}<small>{archive?'Xem danh sách tệp':'Đọc tài liệu'}</small></span>
-    </button>
-    <DownloadFile {...file}/>
+    <UiButton variant="embedded" size="embedded" type="button" className="knowledge-cover" aria-label={'Mở '+file.title}
+      aria-haspopup="dialog" onClick={show} tabIndex={-1}>
+      <span>{format}</span>
+      <svg viewBox="0 0 140 96" aria-hidden="true">
+        <path d="M-4 80 32 54 62 78 104 37 146 55M32 54 78 18 104 37 98 96M62 78 78 18"/>
+        <circle cx="32" cy="54" r="5"/><circle cx="62" cy="78" r="4"/>
+        <circle cx="78" cy="18" r="5"/><circle cx="104" cy="37" r="6"/>
+      </svg>
+    </UiButton>
+    <div className="knowledge-details">
+      {children}
+      <UiButton variant="embedded" size="embedded" type="button" className="knowledge-file" title={file.filename} aria-haspopup="dialog" onClick={show}>
+        <Paperclip size={15}/><span>{file.filename}</span>
+      </UiButton>
+    </div>
+    <div className="knowledge-actions">
+      <UiButton variant="default" size="default" type="button" className="btn primary knowledge-open" aria-haspopup="dialog" onClick={show}>
+        {archive?<Archive size={16}/>:<BookOpen size={17}/>}{action}
+      </UiButton>
+      <DownloadFile {...file}/>
+    </div>
     {open&&<Reader file={file} close={()=>setOpen(false)}/>}
   </div>
 }
@@ -59,81 +82,20 @@ function Reader({file,close}:{file:DocumentFile; close:()=>void}){
       node.close()
     }
   },[ext,file.id])
-  return <dialog ref={dialog} className="knowledge-reader" aria-label={file.filename}
+  return <dialog ref={dialog} className={'knowledge-reader'+(pdf?' reader-wide':'')} aria-label={file.title}
     onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===dialog.current)close()}}>
-    <div className="reader-head">
-      <strong title={file.filename}>{file.filename}</strong>
-      <DownloadFile {...file}/>
-      <button className="reader-close" aria-label="Đóng tài liệu" onClick={close}><X size={18}/></button>
-    </div>
-    {error?<p className="reader-status" role="alert">{error}</p>:pdf?<PdfPages pdf={pdf}/>:text!==undefined?
-      <div className="reader-body">
-        {ext==='zip'?<p>Danh sách tệp trong gói ZIP</p>:['docx','pptx','xlsx'].includes(ext||'')&&
-          <p>Bản xem trước dạng văn bản. Tải bản gốc để xem đầy đủ hình ảnh và định dạng.</p>}
-        <pre className={ext==='xlsx'?'reader-sheet':''}>{text||'Tệp không có nội dung văn bản để hiển thị.'}</pre>
-      </div>:<p className="reader-status" role="status">Đang mở tài liệu…</p>}
+    {pdf?<PdfReader key={file.viewer} file={file} pdf={pdf} close={close} download={<DownloadFile {...file}/>}/>:<>
+      <div className="reader-head">
+        <strong title={file.filename}>{file.filename}</strong>
+        <DownloadFile {...file}/>
+        <UiButton variant="embedded" size="embedded" className="reader-close" aria-label="Đóng tài liệu" onClick={close}><X size={18}/></UiButton>
+      </div>
+      {error?<p className="reader-status" role="alert">{error}</p>:text!==undefined?
+        <div className="reader-body">
+          {ext==='zip'?<p>Danh sách tệp trong gói ZIP</p>:['docx','pptx','xlsx'].includes(ext||'')&&
+            <p>Bản xem trước dạng văn bản. Tải bản gốc để xem đầy đủ hình ảnh và định dạng.</p>}
+          <pre className={ext==='xlsx'?'reader-sheet':''}>{text||'Tệp không có nội dung văn bản để hiển thị.'}</pre>
+        </div>:<p className="reader-status" role="status">Đang mở tài liệu…</p>}
+    </>}
   </dialog>
-}
-
-function PdfPages({pdf}:{pdf:PDFDocumentProxy}){
-  const [page,go]=useState(1)
-  const [zoom,scale]=useState(100)
-  const [width,resize]=useState(0)
-  const [error,warn]=useState(false)
-  const [loading,wait]=useState(true)
-  const body=useRef<HTMLDivElement>(null)
-  const canvas=useRef<HTMLCanvasElement>(null)
-  useEffect(()=>{
-    const observer=new ResizeObserver(entries=>resize(Math.floor(entries[0].contentRect.width)))
-    observer.observe(body.current!)
-    return ()=>observer.disconnect()
-  },[])
-  useEffect(()=>{
-    if(!width)return
-    let disposed=false,render:RenderTask|undefined
-    warn(false);wait(true)
-    const target=canvas.current!
-    async function draw(){
-      const sheet=await pdf.getPage(page)
-      if(disposed)return
-      const base=sheet.getViewport({scale:1})
-      const cssWidth=Math.min(940,width)*zoom/100
-      const cssHeight=cssWidth*base.height/base.width
-      const ratio=Math.min(devicePixelRatio||1,2,8192/Math.max(cssHeight,cssWidth),
-        Math.sqrt(12_000_000/(cssWidth*cssHeight)))
-      if(!(ratio>0&&Number.isFinite(cssHeight)))throw new Error()
-      const viewport=sheet.getViewport({scale:cssWidth/base.width*ratio})
-      target.width=Math.ceil(viewport.width)
-      target.height=Math.ceil(viewport.height)
-      target.style.width=cssWidth+'px'
-      target.style.height=cssHeight+'px'
-      render=sheet.render({canvas:target,viewport})
-      await render.promise
-      sheet.cleanup()
-    }
-    draw().catch(()=>{if(!disposed)warn(true)}).finally(()=>{if(!disposed)wait(false)})
-    return ()=>{disposed=true;render?.cancel()}
-  },[pdf,page,width,zoom])
-  useEffect(()=>{body.current?.scrollTo(0,0)},[page])
-  function jump(value:number){
-    if(Number.isInteger(value)&&value>=1&&value<=pdf.numPages)go(value)
-  }
-  return <>
-    <div className="reader-tools">
-      <button aria-label="Trang trước" disabled={page===1} onClick={()=>go(page-1)}><ChevronLeft size={18}/></button>
-      <input key={page} aria-label="Số trang" type="number" min={1} max={pdf.numPages} defaultValue={page}
-        onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}
-        onBlur={e=>{jump(e.target.valueAsNumber);e.target.value=String(page)}}/>
-      <span>/ {pdf.numPages}</span>
-      <button aria-label="Trang sau" disabled={page===pdf.numPages} onClick={()=>go(page+1)}><ChevronRight size={18}/></button>
-      <button aria-label="Thu nhỏ" disabled={zoom<=50} onClick={()=>scale(zoom-25)}><Minus size={16}/></button>
-      <span>{zoom}%</span>
-      <button aria-label="Phóng to" disabled={zoom>=250} onClick={()=>scale(zoom+25)}><Plus size={16}/></button>
-    </div>
-    <div className="reader-body" ref={body} aria-busy={loading}>
-      {loading&&<p role="status" className="reader-status">Đang mở trang {page}…</p>}
-      {error&&<p role="alert" className="reader-status">Không thể hiển thị trang {page}.</p>}
-      <canvas ref={canvas} aria-label={'Trang '+page} style={{visibility:loading||error?'hidden':'visible'}}/>
-    </div>
-  </>
 }

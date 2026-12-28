@@ -71,6 +71,12 @@ class AccountChangeForm(UserChangeForm):
 
 
 class AccountCreationForm(AdminUserCreationForm):
+    def clean(self):
+        data = super().clean()
+        if data.get("is_superuser") and not data.get("is_staff"):
+            self.add_error("is_superuser", "Cần chọn vai trò Admin trước khi cấp toàn quyền.")
+        return data
+
     def clean_username(self):
         username = super().clean_username()
         if not identity_available("username", username):
@@ -114,6 +120,10 @@ class GrantAdmin(SuperuserOnly, GroupAdmin):
 @admin.register(User)
 class AccountAdmin(SuperuserOnly, UserAdmin):
     actions = ["cancel_activation"]
+    add_fieldsets = (
+        ("Thông tin tài khoản", {"fields": ("username", "usable_password", "password1", "password2")}),
+        ("Quyền truy cập", {"fields": ("is_staff", "is_superuser", "groups", "user_permissions")}),
+    )
     list_select_related = ("pendingregistration",)
 
     @admin.display(boolean=True, description="Chờ xác thực email")

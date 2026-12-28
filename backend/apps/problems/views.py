@@ -1,14 +1,19 @@
 from datetime import timedelta
 from io import BytesIO
-from xml.sax.saxutils import escape
+from urllib.parse import urlsplit
+from xml.sax.saxutils import escape, quoteattr
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.db.models import Count, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
+from apps.administration.models import AutoSource, ImportItem
+from apps.administration.sources import identify
 from apps.contests.models import Entry
 from apps.discussions.models import Comment
 from apps.submissions.grading import active_languages
@@ -53,6 +58,35 @@ def info(p):
 
 def public_problem(code):
     return get_object_or_404(Problem.objects.select_related("topic"), code=code, status="public")
+
+
+def problem_credit(problem, *, locked=False):
+    # Keep the original import even if an editor later changes the local code or source.
+    fields = () if locked else ("author", "license", "tags", "algorithm")
+    item = ImportItem.objects.filter(problem=problem).values(
+        "provider", "external_id", "url", *("payload__" + key for key in fields)
+    ).first()
+    url = item["url"] if item else problem.source.strip()
+    try:
+        URLValidator(schemes=["http", "https"])(url)
+        parts = urlsplit(url)
+        if parts.username is not None or not parts.hostname or "\\" in url:
+            return None
+    except (ValidationError, ValueError):
+        return None
+    if not item:
+        # Polygon and manually created problems can store the URL directly.
+        try:
+            item = identify(url)
+        except ValueError:
+            return {"url": url, "name": parts.hostname, "external_id": ""}
+        if item["kind"] != "problem":
+            return None
+    return {
+        "url": item["url"], "name": AutoSource.PROVIDERS.get(item["provider"], parts.hostname),
+        "external_id": item["external_id"],
+        **{key: item.get("payload__" + key) for key in fields},
+    }
 
 
 @endpoint(public=True)
@@ -101,9 +135,7 @@ def detail(request, code):
             if now < entry.begins:
                 fail("Không tìm thấy phiên thi.", 404)
         exam = exam_info(entry, p)
-    imported = getattr(p, "importitem", None)
-    credit = (dict(url=imported.url, **{k: imported.payload.get(k) for k in ("author", "license", "tags", "algorithm")})
-              if imported and not locked else None)
+    credit = problem_credit(p, locked=locked)
     return {**info(p), "credit":credit, "exam":exam, "now":now,
             "sessions":[exam_info(e, p) for e in sorted(active, key=lambda e: (e.deadline, e.pk))],
             "statement":p.statement, "input":p.input_format, "output":p.output_format,
@@ -238,6 +270,20 @@ def pdf(request, code):
         content.extend([Paragraph(escape(value).replace("\n","<br/>"),style),Spacer(1,9)])
     add(f"KTDOJ  /  {p.code}  /  v{p.version}")
     add(p.title,20)
+    credit = problem_credit(p, locked=in_exam(request.user, p))
+    if credit:
+        label = " · ".join(filter(None, (credit["name"], credit["external_id"])))
+        url = credit["url"]
+        style = ParagraphStyle("source", fontName="DV", fontSize=10, leading=15)
+        content.extend([Paragraph(
+            f'Nguồn · {escape(label)}<br/><link href={quoteattr(url)} color="#9e1a23">'
+            f'<u>{escape(url)}</u></link>', style), Spacer(1, 9)])
+        if credit.get("author"):
+            add("Tác giả · " + credit["author"], 10)
+        if credit.get("license"):
+            add("Giấy phép · " + credit["license"], 10)
+    elif p.source:
+        add("Nguồn · " + p.source, 10)
     add(f"{p.points} điểm · {p.seconds} giây · {p.memory} MiB")
     add(p.statement)
     add("Dữ liệu vào",15)
@@ -249,7 +295,6 @@ def pdf(request, code):
             t = read_case(t)
             add("Ví dụ",15)
             add("Input\n"+t["input"]+"\nOutput\n"+t["output"])
-    add("Nguồn · "+p.source)
     SimpleDocTemplate(buf,title=p.title).build(content)
     buf.seek(0)
     return FileResponse(buf, filename=p.code+".pdf", content_type="application/pdf",

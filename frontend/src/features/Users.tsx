@@ -1,3 +1,7 @@
+import {Button as UiButton} from '@/components/ui/button'
+import {Input as UiInput} from '@/components/ui/input'
+import {Table as UiTable} from '@/components/ui/table'
+import { Pending } from '../Feedback'
 import { useEffect, useState } from 'react'
 import { ArrowDown, ChevronLeft, ChevronRight, Search, UsersRound } from 'lucide-react'
 import { useApi, type PageProps } from '../api/client'
@@ -43,8 +47,8 @@ function Pager({data,term}:{data:Board;term:string}) {
 function MemberRow({row,own}:{row:Member;own:boolean}) {
   const {rating,level,username,name}=row
   return <tr data-level={level??''} className={own?'users-me':''}>
-    <td>{number(row.rank)}</td>
-    <td><span className="users-rating" title={level||'Chưa có rating'}>
+    <td><span className="users-rank">{number(row.rank)}</span></td>
+    <td><span className="users-key">Rating </span><span className="users-rating" title={level||'Chưa có rating'}>
       <i aria-hidden="true"/>{rating??'—'}
     </span></td>
     <td className="users-person">
@@ -53,8 +57,8 @@ function MemberRow({row,own}:{row:Member;own:boolean}) {
         <span><b>{username}</b>{name&&name!==username&&<small>{name}</small>}</span>
       </a>
     </td>
-    <td>{points.format(row.pp)}</td>
-    <td>{number(row.solved)}</td>
+    <td><span className="users-key">PP </span>{points.format(row.pp)}</td>
+    <td><span className="users-key">Đã giải </span>{number(row.solved)}</td>
   </tr>
 }
 
@@ -81,7 +85,7 @@ export default function UsersPage({user}:PageProps) {
   return <section className="users-board" aria-labelledby="users-title">
     <header>
       <h1 id="users-title">Người dùng</h1>
-      <a href="#/users" aria-current="page"><UsersRound size={17}/>Bảng xếp hạng</a>
+      <a className="btn" href="#/rankings"><UsersRound size={17}/>Bảng xếp hạng</a>
     </header>
     <div className="users-tools">
       {data?<Pager data={data} term={term}/>:<span role="status">{error?'':'Đang tải…'}</span>}
@@ -91,14 +95,14 @@ export default function UsersPage({user}:PageProps) {
         if(location.hash===target)reload()
         else location.hash=target
       }}>
-        <button aria-label="Tìm kiếm"><Search size={16}/></button>
-        <input type="search" aria-label="Tìm người dùng" placeholder="Tìm tên đăng nhập hoặc họ tên…" autoComplete="off"
+        <UiButton variant="embedded" size="embedded" aria-label="Tìm kiếm"><Search size={16}/></UiButton>
+        <UiInput type="search" aria-label="Tìm người dùng" placeholder="Tìm tên đăng nhập hoặc họ tên…" autoComplete="off"
           maxLength={150} value={input} onChange={event=>setInput(event.target.value)}/>
       </form>
     </div>
-    {error?<div className="error" role="alert">{error} <button className="link" onClick={reload}>Thử lại</button></div>:
+    {error?<Pending error={error} retry={reload}/>:
       <div className="users-table">
-        <table aria-label="Bảng xếp hạng người dùng" aria-busy={!data}>
+        <UiTable embedded data-sort={metric} aria-label="Bảng xếp hạng người dùng" aria-busy={!data}>
           <thead><tr>
             <th scope="col">Hạng</th>
             {column('rating','Rating')}
@@ -110,10 +114,10 @@ export default function UsersPage({user}:PageProps) {
             {data?.items.map(row=><MemberRow key={row.username} row={row} own={row.username===user?.username}/>)}
             {data&&!data.total&&<tr><td colSpan={5} className="users-empty">
               {term?'Không tìm thấy người dùng phù hợp.':'Chưa có người dùng.'}
-              {term&&<button className="link" onClick={()=>{setInput('');setTerm('')}}>Xóa tìm kiếm</button>}
+              {term&&<UiButton variant="link" size="default" className="link" onClick={()=>{setInput('');setTerm('')}}>Xóa tìm kiếm</UiButton>}
             </td></tr>}
           </tbody>
-        </table>
+        </UiTable>
       </div>}
     {data&&data.total>0&&<footer>
       <span>{metric==='rating'?'Người chưa có rating được xếp sau theo điểm luyện tập (PP).':

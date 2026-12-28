@@ -1,3 +1,7 @@
+import {Table as UiTable} from '@/components/ui/table'
+import {Button as UiButton} from '@/components/ui/button'
+import {Input as UiInput} from '@/components/ui/input'
+import { Pending } from '../Feedback'
 import { useState } from 'react'
 import { diffLines } from 'diff'
 import { ArrowLeft, ArrowRight, History, RefreshCw, Share2 } from 'lucide-react'
@@ -26,9 +30,9 @@ function Details({parts,user}:PageProps){
   }
   const filters=location.hash.split('?')[1]
   const back='#/submissions'+(filters?'?'+filters:'')
-  if(!s)return <div className={error?'error':'empty'}>{error||'Đang tải bài nộp…'}
-    {error&&<div className="row"><button className="link" onClick={reload}>Thử lại</button>
-      <a className="link" href={back}>Danh sách bài nộp</a></div>}</div>
+  if(!s)return <Pending error={error} retry={reload} label="Đang tải bài nộp…">
+    <a className="link" href={back}>Danh sách bài nộp</a>
+  </Pending>
   const live=['QU','P','G'].includes(s.state)
   const reason=advice[s.verdict]
   const problem='#/problem/'+encodeURIComponent(s.code)+(s.entry?'/'+s.entry:'')
@@ -64,29 +68,29 @@ function Details({parts,user}:PageProps){
         {s.history?.length>1&&<details><summary>Lịch sử chấm</summary>
           {s.history.map((r:any)=><p key={r.id}>#{r.id} · {dateTime(r.finished||r.created)} · {r.verdict||names[r.state]||r.state}{r.id===s.run?' · Đang hiển thị':''}</p>)}
         </details>}
-        {s.cases.length>0&&<div className="table-wrap"><table><thead><tr><th>Test</th><th>Nhóm</th><th>Kết quả</th><th>Điểm thô</th><th>Thời gian</th><th>Bộ nhớ</th></tr></thead>
-          <tbody>{s.cases.map((c:any)=><tr key={c.position}><td>#{c.position}</td><td>{c.batch||'—'}</td><td><Verdict item={c}/></td><td>{score(c)}</td><td>{c.seconds.toFixed(3)} s</td><td>{c.memory} KiB</td></tr>)}</tbody>
-        </table></div>}
+        {s.cases.length>0&&<div className="table-wrap case-results" role="region" aria-label="Kết quả từng test" tabIndex={0}><UiTable embedded><thead><tr><th>Test</th><th>Nhóm</th><th>Kết quả</th><th>Điểm thô</th><th>Thời gian</th><th>Bộ nhớ</th></tr></thead>
+          <tbody>{s.cases.map((c:any)=><tr key={c.position}><td>#{c.position}</td><td>{c.batch||'—'}</td><td><Verdict item={c}/></td><td><span>Điểm thô </span>{score(c)}</td><td><span>Thời gian </span>{c.seconds.toFixed(3)} s</td><td><span>Bộ nhớ </span>{c.memory} KiB</td></tr>)}</tbody>
+        </UiTable></div>}
         <div className="row">
-          {s.mine&&!s.entry&&!s.preview&&<button className="btn" onClick={()=>action('share')}><Share2 size={16}/>{s.shared?'Dừng chia sẻ mã nguồn':'Chia sẻ mã nguồn'}</button>}
-          {user?.permissions.includes('submissions.rejudge')&&!s.preview&&<button disabled={live||s.rejudging} className="btn" onClick={()=>action('again')}><RefreshCw size={16}/>Chấm lại</button>}
+          {s.mine&&!s.entry&&!s.preview&&<UiButton variant="outline" size="default" className="btn" onClick={()=>action('share')}><Share2 size={16}/>{s.shared?'Dừng chia sẻ mã nguồn':'Chia sẻ mã nguồn'}</UiButton>}
+          {user?.permissions.includes('submissions.rejudge')&&!s.preview&&<UiButton variant="outline" size="default" disabled={live||s.rejudging} className="btn" onClick={()=>action('again')}><RefreshCw size={16}/>Chấm lại</UiButton>}
           <a className="btn" href={s.exam?'#/contests/'+s.exam.contest+(s.exam.virtual?'/virtual':''):'#/learn'}>{s.entry?'Cuộc thi':'Xem tiến độ học'}<ArrowRight size={16}/></a>
         </div>
       </>}
     </div>
     {s.source!=null&&<section className="card stack">
       <div className="row between"><h2>{s.filename||'Mã nguồn'}</h2><div className="row">
-        <input type="number" min="1" placeholder="Mã bài nộp khác" aria-label="Mã bài nộp khác" value={id} onChange={e=>{change(e.target.value);compare(null)}}/>
-        <button disabled={!id} className="btn" onClick={()=>action('diff')}>So sánh</button>
+        <UiInput type="number" min="1" placeholder="Mã bài nộp khác" aria-label="Mã bài nộp khác" value={id} onChange={e=>{change(e.target.value);compare(null)}}/>
+        <UiButton variant="outline" size="default" disabled={!id} className="btn" onClick={()=>action('diff')}>So sánh</UiButton>
       </div></div>
-      <button className="link" onClick={()=>{
+      <UiButton variant="link" size="default" className="link" onClick={()=>{
         const blob=new Blob([s.source],{type:'text/plain;charset=utf-8'})
         const a=document.createElement('a')
         a.href=URL.createObjectURL(blob)
         a.download=s.filename||(s.code+'-'+s.id+extensionFor(s.language))
         a.click()
         setTimeout(()=>URL.revokeObjectURL(a.href),1000)
-      }}>Tải mã nguồn</button>
+      }}>Tải mã nguồn</UiButton>
       {other?<><small>#{other.id} → #{s.id} · Đỏ là dòng xóa, xanh là dòng thêm</small><pre>{diffLines(other.source,s.source).map((p,i)=><span key={i} className={p.added?'added':p.removed?'removed':''}>{p.value}</span>)}</pre></>:<pre>{s.source}</pre>}
     </section>}
     {err&&<div role="alert" className="error">{err}</div>}

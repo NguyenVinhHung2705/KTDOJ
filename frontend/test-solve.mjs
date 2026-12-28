@@ -10,6 +10,7 @@ const sample = {input:'2 3\n', output:'5\n'}
 const assignment = {
   code:'layout',title:'Tổng hai số',languages:{CPP17:'C++17',CPP03:'C++03',CPP11:'C++11',CPP14:'C++14',CPP20:'C++20',CPP23:'C++23',PY3:'Python 3'},lists:[],
   statement:'Tính tổng.',input:'Hai số.',output:'Tổng.',hint:'Gợi ý A',solution:'Lời giải B',
+  credit:{name:'VNOJ',external_id:'sum',url:'https://oj.vnoi.info/problem/sum',author:'Tác giả mẫu'},
   topic:'Nhập môn',points:10,difficulty:'Dễ',memory:256,seconds:1,samples:[sample],version:1
 }
 const requests=[], errors=[]
@@ -92,6 +93,11 @@ try{
   await page.goto(base)
   await mount()
   await checkSize(1366,800)
+  const original=page.getByRole('link',{name:'VNOJ · sum'})
+  assert.equal(await original.getAttribute('href'),assignment.credit.url)
+  assert.equal(await original.getAttribute('target'),'_blank')
+  assert.match(await original.getAttribute('rel'),/noreferrer/)
+  assert.equal(await page.locator('.sd-reading h1 + .sd-source').getByText(/Tác giả mẫu/).count(),1)
   await setCode(source)
   // A non-empty selection can still be hidden by an opaque active line.
   for (const theme of ['Nền tối','Nền sáng']) {
@@ -207,11 +213,11 @@ try{
   await page.locator('.sd-code input[type=file]').setInputFiles({name:'bad.cpp',mimeType:'text/plain',buffer:Buffer.from([255])})
   await page.getByText('Không đọc được tệp.',{exact:false}).waitFor()
   assert.equal(await value(),source)
-  page.once('dialog',d=>d.accept())
   await page.getByLabel('Ngôn ngữ').selectOption('PY3')
+  await page.getByRole('alertdialog').getByRole('button',{name:'Xác nhận'}).click()
   await setCode('print(5)')
-  page.once('dialog',d=>d.accept())
   await page.getByLabel('Ngôn ngữ').selectOption('CPP17')
+  await page.getByRole('alertdialog').getByRole('button',{name:'Xác nhận'}).click()
   assert.equal(await value(),source)
   for(const code of ['CPP03','CPP11','CPP14','CPP23','CPP20']){
     await page.getByLabel('Ngôn ngữ').selectOption(code)
@@ -271,8 +277,8 @@ try{
   await click('Chạy tất cả (4)')
   assert.equal(requests.length,offset)
   assert.equal(await btn('Test 3').getAttribute('aria-pressed'),'true')
-  page.once('dialog',d=>d.accept())
   await click('Xóa test')
+  await page.getByRole('alertdialog').getByRole('button',{name:'Xác nhận'}).click()
   await click('Chạy tất cả (3)')
   await btn('Chạy thử').waitFor()
   const submitted=requests.slice(offset)

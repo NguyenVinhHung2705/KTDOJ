@@ -1,3 +1,4 @@
+import {Button as UiButton} from '@/components/ui/button'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import {
   ArrowLeftRight, ChartColumn, Check, ChevronLeft, ChevronRight, Columns3,
@@ -177,21 +178,21 @@ export default function ArrayStage({ type, steps, at }: Props) {
   return <div className="karr" data-chart={chart}>
     <div className="karr-tools">
       <div className="karr-modes" role="group" aria-label="Kiểu hiển thị mảng">
-        <button type="button" aria-pressed={chart} onClick={() => setChart(true)}>
+        <UiButton variant="embedded" size="embedded" type="button" aria-pressed={chart} onClick={() => setChart(true)}>
           <ChartColumn /> Cột và ô
-        </button>
-        <button type="button" aria-pressed={!chart} onClick={() => setChart(false)}>
+        </UiButton>
+        <UiButton variant="embedded" size="embedded" type="button" aria-pressed={!chart} onClick={() => setChart(false)}>
           <Columns3 /> Chỉ ô
-        </button>
+        </UiButton>
       </div>
       {(edges.left || edges.right) && <div className="karr-scroll">
-        <button type="button" disabled={!edges.left} aria-label="Cuộn mảng sang trái" onClick={() => page(-1)}><ChevronLeft /></button>
-        <button type="button" disabled={!edges.right} aria-label="Cuộn mảng sang phải" onClick={() => page(1)}><ChevronRight /></button>
+        <UiButton variant="embedded" size="embedded" type="button" disabled={!edges.left} aria-label="Cuộn mảng sang trái" onClick={() => page(-1)}><ChevronLeft /></UiButton>
+        <UiButton variant="embedded" size="embedded" type="button" disabled={!edges.right} aria-label="Cuộn mảng sang phải" onClick={() => page(1)}><ChevronRight /></UiButton>
       </div>}
       <div className="karr-info">
-        {pinned ? <button type="button" title="Bỏ ghim ô" onClick={() => setPin(null)}>
+        {pinned ? <UiButton variant="embedded" size="embedded" type="button" title="Bỏ ghim ô" onClick={() => setPin(null)}>
           a[{pin}] = {pinned.value} · {names[pinned.state]} <X />
-        </button> : info || <span><MousePointer2 size={14} /> Chọn ô để theo dõi giá trị</span>}
+        </UiButton> : info || <span><MousePointer2 size={14} /> Chọn ô để theo dõi giá trị</span>}
       </div>
     </div>
     <div className="karr-board">
@@ -210,7 +211,7 @@ export default function ArrayStage({ type, steps, at }: Props) {
           </div>
           {cells.map(({ value, state, pointer }, i) => {
             const label = `a[${i}] = ${value} · ${names[state]}${pointer ? ' · ' + pointer : ''}`
-            return <button type="button" key={i} className="karr-index" data-state={state}
+            return <UiButton variant="embedded" size="embedded" type="button" key={i} className="karr-index" data-state={state}
               aria-label={label} aria-pressed={pin === i} title={label}
               onKeyDown={e => navigate(e, i)} onClick={() => setPin(pin === i ? null : i)}>
               <span className="karr-number">{i}</span>
@@ -218,7 +219,7 @@ export default function ArrayStage({ type, steps, at }: Props) {
                 {state === 'changed' ? (sorting ? <><ArrowLeftRight />{pointer}</> : 'Ghi') :
                   pointer || (state === 'fixed' ? <Check /> : state === 'faded' ? '–' : null)}
               </span>
-            </button>
+            </UiButton>
           })}
         </div>
       </div>

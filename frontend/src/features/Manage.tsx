@@ -1,14 +1,22 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import {Modal} from '@/components/Modal'
+import { AdminWorkspace } from './admin/Workspace'
+import {Button as UiButton} from '@/components/ui/button'
+import {Input as UiInput} from '@/components/ui/input'
+import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
+import { Pending, SignInPrompt } from '../Feedback'
+import { lazy, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Activity, ArrowRight, ArrowUpRight, BookOpen, Boxes, ChevronRight, CircleCheck, Clock3, FileArchive,
-  FolderOpen, GraduationCap, History, LayoutGrid, ListChecks, Plus, RefreshCw, Search, Server,
+  FolderOpen, GraduationCap, History, ListChecks, Plus, RefreshCw, Search, Server,
   Trophy, Upload, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { api, dateTime, useApi, type PageProps } from '../api/client'
 import './Manage.css'
 
-type Item = {key:string; label:string; url:string|null; add:string|null}
-type Section = {key:string; title:string; items:Item[]}
+const Imports=lazy(()=>import('./Imports'))
+
+export type Item = {key:string; label:string; url:string|null; add:string|null}
+export type Section = {key:string; title:string; items:Item[]}
 type Overview = {
   sections:Section[]; users:number; problems:number; submissions:number
   topics:{id:number; name:string}[]
@@ -29,15 +37,9 @@ const duration=(s:number|null)=>s==null?'—':number(s)+' s'
 const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d').trim()
 
 function Polygon({topics,onClose,onSaved}:{topics:Overview['topics'];onClose:()=>void;onSaved:(id:number)=>void}) {
-  const ref=useRef<HTMLDialogElement>(null)
   const [preview,show]=useState<Preview|null>(null)
   const [busy,lock]=useState(false)
   const [error,report]=useState('')
-  useEffect(()=>{
-    const dialog=ref.current!
-    dialog.showModal()
-    return ()=>dialog.close()
-  },[])
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault()
     if(busy)return
@@ -57,22 +59,21 @@ function Polygon({topics,onClose,onSaved}:{topics:Overview['topics'];onClose:()=
     }catch(e){report((e as Error).message)}
     finally{lock(false)}
   }
-  return <dialog className="mg-polygon" aria-labelledby="polygon-title" ref={ref}
-    onCancel={e=>busy?e.preventDefault():onClose()}>
+  return <Modal className="mg-polygon" title="Nhập gói Polygon" close={onClose} busy={busy}>
     <div className="mg-line">
       <h2 id="polygon-title"><FileArchive size={19}/>Nhập gói Polygon</h2>
-      <button className="icon" onClick={onClose} disabled={busy} aria-label="Đóng"><X size={18}/></button>
+      <UiButton variant="ghost" size="icon" className="icon" onClick={onClose} disabled={busy} aria-label="Đóng"><X size={18}/></UiButton>
     </div>
     <form onSubmit={submit} onChange={()=>{show(null);report('')}}>
       <fieldset disabled={busy}>
         <label className="field">Tệp ZIP · tối đa 272 MiB<input name="file" type="file" accept=".zip" required/></label>
         <div className="mg-pair">
-          <label className="field">Mã bài<input name="code" required maxLength={50} placeholder="ví dụ aplusb"/></label>
-          <label className="field">Chủ đề<select name="topic" required>
+          <label className="field">Mã bài<UiInput name="code" required maxLength={50} placeholder="ví dụ aplusb"/></label>
+          <label className="field">Chủ đề<UiNativeSelect inline name="topic" required>
             {topics.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
-          </select></label>
+          </UiNativeSelect></label>
         </div>
-        <label className="field">Nguồn<input name="source" required maxLength={240}/></label>
+        <label className="field">Nguồn<UiInput name="source" required maxLength={240} placeholder="Dán URL bài gốc hoặc ghi tên tài liệu"/></label>
       </fieldset>
       {preview&&<div className="mg-preview" role="status">
         <b>{preview.title} · {preview.count} test</b>
@@ -83,13 +84,13 @@ function Polygon({topics,onClose,onSaved}:{topics:Overview['topics'];onClose:()=
       </div>}
       {error&&<div className="error" role="alert">{error}</div>}
       <div className="mg-actions">
-        <button type="button" className="btn" disabled={busy} onClick={onClose}>Hủy</button>
-        <button className="btn primary" disabled={busy||!topics.length}><Upload size={16}/>
-          {busy?'Đang xử lý…':preview?'Xác nhận nhập nháp':'Kiểm tra gói'}</button>
+        <UiButton variant="outline" size="default" type="button" className="btn" disabled={busy} onClick={onClose}>Hủy</UiButton>
+        <UiButton variant="default" size="default" className="btn primary" disabled={busy||!topics.length}><Upload size={16}/>
+          {busy?'Đang xử lý…':preview?'Xác nhận nhập nháp':'Kiểm tra gói'}</UiButton>
       </div>
       {!topics.length&&<p role="alert">Cần tạo chủ đề trước khi nhập bài.</p>}
     </form>
-  </dialog>
+  </Modal>
 }
 
 function Directory({sections}:{sections:Section[]}) {
@@ -100,7 +101,7 @@ function Directory({sections}:{sections:Section[]}) {
     normalize(group.title+' '+item.label+' '+item.key).includes(term))})).filter(group=>group.items.length)
   useEffect(()=>{
     function key(e:KeyboardEvent){
-      if(e.key!=='/'||e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]'))return
+      if(e.key!=='/'||e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open],[role=dialog],[role=alertdialog]'))return
       if(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]'))return
       e.preventDefault()
       field.current?.focus()
@@ -111,8 +112,9 @@ function Directory({sections}:{sections:Section[]}) {
   return <section className="mg-directory">
     <div className="mg-line">
       <h2>Chức năng quản trị</h2>
+      {term&&<small role="status">{filtered.reduce((total,section)=>total+section.items.length,0)} kết quả</small>}
       <label className="mg-search">
-        <Search size={16}/><input type="search" aria-label="Tìm chức năng" placeholder="Tìm chức năng…" value={query}
+        <Search size={16}/><UiInput type="search" aria-keyshortcuts="/" aria-label="Tìm chức năng" placeholder="Tìm chức năng…" value={query}
           ref={field} onChange={e=>search(e.target.value)} onKeyDown={e=>{
             if(e.key==='Enter'&&filtered.length){
               const item=filtered[0].items[0]
@@ -136,7 +138,7 @@ function Directory({sections}:{sections:Section[]}) {
       })}
     </div>
     {!filtered.length&&<div className="mg-panel empty" role="status">{term?<>Không tìm thấy chức năng.
-      <button className="link" onClick={()=>search('')}>Xóa tìm kiếm</button></>:'Tài khoản chưa được cấp quyền quản lý.'}</div>}
+      <UiButton variant="link" size="default" className="link" onClick={()=>search('')}>Xóa tìm kiếm</UiButton></>:'Tài khoản chưa được cấp quyền quản lý.'}</div>}
   </section>
 }
 
@@ -145,7 +147,7 @@ function Operations({data}:{data:Overview}) {
   return <section className="mg-panel mg-ops">
     <div className="mg-line">
       <h2><Activity size={19}/>Máy chấm</h2>
-      {error?<button className="link" onClick={reload}>Thử lại</button>:
+      {error?<UiButton variant="link" size="default" className="link" onClick={reload}>Thử lại</UiButton>:
         <a href="#/status" className={'mg-dot '+(judge?.online?'online':'')}>{!judge?'Đang tải':judge.online?'Hoạt động':'Tạm ngừng'}</a>}
     </div>
     <div className="mg-pair">
@@ -174,14 +176,22 @@ function AuditLog({data,url}:{data:Overview;url:string}) {
   </section>
 }
 
-export default function Manage({user,requireLogin}:PageProps) {
+export default function Manage(props:PageProps) {
+  const {user,requireLogin,parts}=props
   const {data,error,reload}=useApi<Overview>(user?.staff?'manage':null)
   const [polygon,show]=useState(false)
   const [saved,created]=useState<number>()
-  if(!user)return <button className="btn primary" onClick={requireLogin}>Đăng nhập để tiếp tục</button>
+  if(!user)return <SignInPrompt title="Quản trị" login={requireLogin}>Dùng tài khoản có quyền quản trị để mở các chức năng được cấp.</SignInPrompt>
   if(!user.staff)return <p className="error" role="alert">Cần quyền quản trị để mở trang này.</p>
-  if(!data)return error?<div className="error" role="alert">{error} <button className="link" onClick={reload}>Thử lại</button></div>:
-    <div className="empty">Đang tải trang quản trị…</div>
+  if(!data)return <Pending error={error} retry={reload} label="Đang tải trang quản trị…"/>
+  return <AdminWorkspace sections={data.sections} {...props}>
+    {parts[0]==='imports'?<Imports {...props}/>:<Dashboard {...{data,reload,polygon,show,saved,created}}/>}
+  </AdminWorkspace>
+}
+
+function Dashboard({data,reload,polygon,show,saved,created}:{
+  data:Overview;reload:()=>void;polygon:boolean;show:(v:boolean)=>void;saved?:number;created:(v:number)=>void
+}) {
   const items=new Map(data.sections.flatMap(s=>s.items).map(item=>[item.key,item]))
   const stats=[
     ['Tài khoản',data.users,Users,'auth.user','people'],
@@ -193,20 +203,20 @@ export default function Manage({user,requireLogin}:PageProps) {
   const audit=items.get('administration.audit')?.url
   return <div className="mg">
     <header className="mg-line">
-      <div><h1>Tổng quan quản trị</h1><a href="/admin/"><LayoutGrid size={14}/>Danh mục quản trị<ArrowUpRight size={14}/></a></div>
+      <div><h1>Tổng quan quản trị</h1></div>
       <div className="mg-actions">
-        <button className="btn" onClick={reload} title="Làm mới" aria-label="Làm mới"><RefreshCw size={16}/></button>
+        <UiButton variant="outline" size="default" className="btn" onClick={reload} title="Làm mới" aria-label="Làm mới"><RefreshCw size={16}/></UiButton>
         {add&&<>
-          <button className="btn" onClick={()=>show(true)}><FileArchive size={16}/>Gói Polygon</button>
+          <UiButton variant="outline" size="default" className="btn" onClick={()=>show(true)}><FileArchive size={16}/>Gói Polygon</UiButton>
           <a className="btn" href="#/imports"><FolderOpen size={16}/>Nhập đề và sinh test</a>
           <a className="btn primary" href={add}><Plus size={17}/>Tạo bài tập</a>
         </>}
       </div>
     </header>
-    {saved&&<div className="notice row" role="status"><CircleCheck size={18}/>Đã tạo bản nháp #{saved}.
-      {items.get('problems.problem')?.url&&<a className="link" href={'/admin/problems/problem/'+saved+'/change/'}>Hoàn thiện đề bài</a>}
+    {saved&&<div className="notice success row" role="status"><CircleCheck size={18}/>Đã tạo bản nháp #{saved}.
+      {items.get('problems.problem')?.url&&<a className="link" href={'#/manage/problems.problem/'+saved}>Hoàn thiện đề bài</a>}
     </div>}
-    <div className="mg-stats">
+    <div className="mg-stats" role="group" aria-label="Số liệu quản trị">
       {stats.map(([label,value,Icon,key,tone])=>{
         const url=items.get(key)?.url
         const body=<><i><Icon size={20}/></i><div>{label}<strong>{number(value)}</strong></div></>

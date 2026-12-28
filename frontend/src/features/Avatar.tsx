@@ -1,3 +1,4 @@
+import {Button as UiButton} from '@/components/ui/button'
 import { lazy, Suspense, useId, useState } from 'react'
 import { Camera } from 'lucide-react'
 import type { User } from '../api/client'
@@ -46,14 +47,14 @@ type EditorProps = { user: User; refresh: () => void; showLabel?: boolean }
 export function AvatarEditor({ user, refresh, showLabel }: EditorProps) {
   const [open, setOpen] = useState(false)
   return <>
-    <button type="button" className="avatar-edit" title="Đổi ảnh đại diện" aria-label="Đổi ảnh đại diện"
+    <UiButton variant="embedded" size="embedded" type="button" className="avatar-edit" title="Đổi ảnh đại diện" aria-label="Đổi ảnh đại diện"
       aria-haspopup="dialog" onClick={() => setOpen(true)}>
       <span className="avatar-trigger">
         <Avatar name={user.username} url={user.avatar_url}/>
         <span className="avatar-camera"><Camera size={15} aria-hidden="true"/></span>
       </span>
       {showLabel && <span>Đổi ảnh đại diện</span>}
-    </button>
+    </UiButton>
     {open && <Suspense fallback={<span role="status">Đang mở…</span>}>
       <AvatarDialog user={user} refresh={refresh} close={() => setOpen(false)}/>
     </Suspense>}

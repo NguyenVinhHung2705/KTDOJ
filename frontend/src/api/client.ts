@@ -13,6 +13,14 @@ export type User = {
 }
 export type PageProps = { user: User | null; parts: string[]; requireLogin: () => void; refresh: () => void }
 
+export class FormError extends Error {
+  fields:Record<string,string[]>
+  constructor(message:string, fields:Record<string,string[]>){
+    super(message)
+    this.fields=fields
+  }
+}
+
 export async function api<T = any>(path: string, data?: unknown, signal?: AbortSignal, method: 'POST' | 'PATCH' = 'POST'): Promise<T> {
   const [base, query] = path.split('?')
   const token = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1] || ''
@@ -30,6 +38,7 @@ export async function api<T = any>(path: string, data?: unknown, signal?: AbortS
     if (response.status === 403 && result.detail?.includes('CSRF')) {
       throw new Error('Phiên làm việc đã thay đổi. Hãy tải lại trang.')
     }
+    if(result.errors)throw new FormError(result.detail,result.errors)
     throw new Error(result.detail || (response.status === 404 ? 'Không tìm thấy dữ liệu.' : 'Yêu cầu chưa thực hiện được.'))
   }
   return result

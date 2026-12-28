@@ -26,19 +26,22 @@ try {
   const screen=async (width,name)=>{
     await page.setViewportSize({width,height:800})
     await page.evaluate(()=>document.fonts.ready)
+    if(name==='submissions'||name==='submissions-mobile'){
+      const stamp=page.locator('[data-column=submitted_at]').first()
+      await stamp.scrollIntoViewIfNeeded()
+      assert.equal(await stamp.innerText(),'28/12/26 01:05')
+      assert.equal(await stamp.evaluate(el=>el.getClientRects().length),1)
+    }
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1?
       Array.from(document.querySelectorAll('body *')).filter(el=>el.getBoundingClientRect().right>innerWidth+1)
         .slice(0,6).map(el=>[el.id||el.className||el.tagName,el.scrollWidth]):null)
     if(overflow)issues.push([page.url(),width,overflow])
-    const clipped=await page.evaluate(()=>Array.from(document.querySelectorAll('.form-row,.changelist-form-container,.mg-panel'))
+    const clipped=await page.evaluate(()=>Array.from(document.querySelectorAll('.admin-edit,.admin-grid,.mg-panel'))
       .filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.className,el.scrollWidth-el.clientWidth]))
     if(clipped.length)issues.push([page.url(),width,clipped])
     if(screenshots&&name)await page.screenshot({path:join(screenshots,name+'.png')})
   }
   if(screenshots)console.log(screenshots)
-  if(process.argv.includes('--local-css')){
-    await page.route('**/kt_admin/admin*.css',route=>route.fulfill({path:'backend/apps/administration/static/kt_admin/admin.css'}))
-  }
   const sizes=async name=>{
     for(const width of [1366,1025,1024,960,768,390,320])await screen(width,width===1366?name:width===390?name+'-mobile':null)
     await page.setViewportSize({width:1366,height:800})
@@ -55,14 +58,8 @@ try {
       return route.fulfill({json:confirm?{id:12}:{title:'Tổng hai số',count:1,tests:[{batch:'1',weight:100,sample:true}]}})
     }
     const responses={'/api/session/':{user},'/api/manage/':data,'/api/judge/':{online:true,queued:0,busy:1}}
-    return route.fulfill({json:responses[path]||{}})
-  })
-  await page.route(origin+'/admin/**',route=>{
-    const {pathname,search}=new URL(route.request().url())
-    if(pathname==='/admin/login/'&&route.request().method()==='GET')return route.continue()
-    const html=fixtures[pathname+search]
-    if(!html||route.request().method()!=='GET')return route.fulfill({status:404})
-    return route.fulfill({contentType:pathname==='/admin/jsi18n/'?'application/javascript':'text/html; charset=utf-8',body:html})
+    const query=new URL(route.request().url()).search
+    return route.fulfill({json:responses[path]||fixtures[path+query]||fixtures[path]||{}})
   })
   await page.goto(origin+'/#/manage')
   await page.locator('.mg-dot.online').waitFor()
@@ -87,37 +84,37 @@ try {
   await page.getByText('Hoàn thiện đề bài').waitFor()
   assert.deepEqual(requests,[false,false,true])
   await page.goto(origin+'/admin/')
-  await sizes('index')
-  await page.locator('#kt-filter').fill('bai tap va test')
-  assert.equal(await page.locator('.kt-section tbody tr:visible').count(),1)
-  await page.keyboard.press('Enter')
-  await page.waitForURL(origin+'/admin/problems/problem/')
-  await sizes('list')
-  await page.setViewportSize({width:390,height:800})
-  await page.locator('.kt-filter-toggle').click()
-  await page.locator('#changelist-filter details').first().waitFor()
-  await page.setViewportSize({width:1366,height:800})
-  await page.locator('#nav-filter').fill('doi thi')
-  assert.equal(await page.locator('.kt-section tbody tr:visible').count(),1)
-  for(const [path,name] of [
-    ['problems/problem/add/','form'],['contests/contest/add/','contest'],['auth/user/','users'],
-    [Object.keys(fixtures).find(url=>url.startsWith('/admin/auth/user/')&&url.endsWith('/change/')).slice(7),'edit-user'],
-    ['login/','login'],
-  ]){
-    await page.goto(origin+'/admin/'+path)
-    await sizes(name)
-    if(name==='form'){
-      assert.ok(await page.locator('.kt-jump a').evaluateAll(links=>links.length>1&&links.every(a=>document.querySelector(a.hash))))
-      await page.locator('.kt-jump a').last().click()
-      await page.evaluate(()=>document.documentElement.dataset.theme='dark')
-      await screen(1366,'dark')
-    }
-    if(name==='contest'){
-      await page.locator('.kt-jump a').last().click()
-      await page.locator('details[open] #id_cancellation_reason').waitFor()
-    }
-  }
+  await page.waitForURL('**/#/manage')
+  await page.locator('.admin-rail a[href="#/manage/problems.problem"]').click()
+  await page.getByRole('link',{name:'sum0'}).waitFor()
+  await sizes('problems')
+  await page.getByLabel('Tìm bản ghi').fill('sum2')
+  await page.getByLabel('Tìm bản ghi').press('Enter')
+  await page.waitForURL('**/#/manage/problems.problem?q=sum2')
+  await page.getByRole('link',{name:'sum2'}).waitFor()
+  assert.equal(await page.getByRole('link',{name:'sum1'}).count(),0)
+  await page.getByRole('link',{name:'Thêm mới'}).click()
+  await page.getByRole('button',{name:'Giới hạn và bộ test'}).click()
+  assert.ok(await page.getByRole('heading',{name:'Giới hạn và bộ test'}).evaluate(el=>document.activeElement===el))
+  await sizes('problem')
+  await page.goto(origin+'/#/manage/contests.contest/new')
+  await page.getByRole('heading',{name:'Lịch thi và đăng ký'}).waitFor()
+  await sizes('contest')
+  await page.goto(origin+'/admin/submissions/submission/')
+  await page.locator('[data-column=submitted_at]').first().waitFor()
+  await sizes('submissions')
+  await page.goto(origin+'/#/manage/auth.user')
+  await page.getByRole('table').getByRole('link').first().click()
+  await page.getByLabel('Vai trò',{exact:true}).waitFor()
+  await page.getByText('Quyền nâng cao').click()
+  await sizes('account')
+  await page.getByRole('tab',{name:'Mật khẩu'}).click()
+  await page.getByLabel('Mật khẩu mới',{exact:false}).first().waitFor()
+  await page.goto(origin+'/#/manage')
+  await page.getByTitle('Thu gọn điều hướng').click()
+  await page.getByTitle('Mở điều hướng').click()
   user.staff=false
+  await page.reload()
   await page.goto(origin+'/#/manage')
   await page.getByText('Cần quyền quản trị để mở trang này.').waitFor()
   assert.deepEqual(issues,[])

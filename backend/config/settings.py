@@ -86,6 +86,10 @@ if (origin.scheme not in {"http", "https"} or not origin.hostname or origin.user
     raise ImproperlyConfigured("KTDOJ_PUBLIC_URL phải là địa chỉ gốc của trang web.")
 if origin.hostname not in ALLOWED_HOSTS and ":" not in origin.hostname:
     ALLOWED_HOSTS.append(origin.hostname)
+if origin.scheme == "https":
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    CSRF_TRUSTED_ORIGINS = [PUBLIC_URL]
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = "smtp.gmail.com"
 EMAIL_PORT = 587

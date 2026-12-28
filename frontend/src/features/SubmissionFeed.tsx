@@ -1,3 +1,8 @@
+import {Button as UiButton} from '@/components/ui/button'
+import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
+import {Input as UiInput} from '@/components/ui/input'
+import {MobileFilters} from '@/components/Filters'
+import { Pending } from '../Feedback'
 import { useState, type FormEvent } from 'react'
 import {
   ChartNoAxesColumn, ChevronLeft, ChevronRight, Clock3, Cpu, List, LoaderCircle,
@@ -167,31 +172,30 @@ export default function SubmissionFeed({parts,user,requireLogin}:PageProps) {
   return <div className="sb-feed">
     <div className="sb-heading">
       <h1>{mine?'Bài nộp của tôi':'Tất cả bài nộp'}</h1>
-      <nav aria-label="Danh sách bài nộp">
+      {(user||mine)&&<nav aria-label="Danh sách bài nộp">
         <a href={tab(false)} aria-current={!mine?'page':undefined}><List size={17}/>Tất cả</a>
         {user&&<a href={tab(true)} aria-current={mine?'page':undefined}><UserRound size={16}/>Của tôi</a>}
-      </nav>
+      </nav>}
     </div>
     {mine&&!user?<div className="card stack">
       <p>Đăng nhập để xem lịch sử nộp bài của bạn.</p>
-      <button className="btn primary" onClick={requireLogin}>Đăng nhập</button>
+      <UiButton variant="default" size="default" className="btn primary" onClick={requireLogin}>Đăng nhập</UiButton>
     </div>:<>
       <div className="sb-controls">
         <div className="row">
-          <button className="sb-toggle" aria-pressed={automatic} onClick={()=>toggle(!automatic)}
+          <UiButton variant="embedded" size="embedded" className="sb-toggle" aria-pressed={automatic} onClick={()=>toggle(!automatic)}
             title={automatic?'Tạm dừng cập nhật':'Bật cập nhật tự động'}>
             {automatic?<Pause size={13}/>:<Play size={13}/>}
             {automatic?'Tự cập nhật':'Đã tạm dừng'}
-          </button>
-          <button className="icon" aria-label="Làm mới bài nộp" title="Làm mới" onClick={reload}><RefreshCw size={16}/></button>
+          </UiButton>
+          <UiButton variant="ghost" size="icon" className="icon" aria-label="Làm mới bài nộp" title="Làm mới" onClick={reload}><RefreshCw size={16}/></UiButton>
         </div>
-        <button className="btn sb-mobile" aria-controls="submission-filters" aria-expanded={expanded}
-          onClick={()=>expand(!expanded)}><SlidersHorizontal size={15}/>Bộ lọc{activeFilters?' ('+activeFilters+')':''}</button>
+        <UiButton variant="outline" size="default" className="btn sb-mobile" aria-controls="submission-filters" aria-expanded={expanded}
+          onClick={()=>expand(!expanded)}><SlidersHorizontal size={15}/>Bộ lọc{activeFilters?' ('+activeFilters+')':''}</UiButton>
       </div>
       <div className="sb-layout">
         <div className="sb-list">
-          {error?<div className="error" role="alert">{error} <button onClick={reload} className="link">Thử lại</button></div>
-          :!data?<div className="empty">Đang tải bài nộp…</div>:<>
+          {error||!data?<Pending label="Đang tải bài nộp…" error={error} retry={reload}/>:<>
             <Pager data={data} link={changePage}/>
             <details className="sb-legend">
               <summary>AC, WA, TLE là gì?</summary>
@@ -200,56 +204,56 @@ export default function SubmissionFeed({parts,user,requireLogin}:PageProps) {
             </details>
             {data.items.length?<ol className="sb-rows" aria-label="Các lượt nộp">
               {data.items.map(s=><SubmissionRow key={s.id} item={s} now={data.now} filters={query}/>)}
-            </ol>:<div className="card empty">Chưa có bài nộp phù hợp.
+            </ol>:<div className="card empty" role="status">Chưa có bài nộp phù hợp.
               {!!activeFilters&&<> <a className="link" href={reset}>Xóa bộ lọc</a></>}
             </div>}
             {data.pages>1&&<Pager data={data} link={changePage}/>}
           </>}
         </div>
-        <aside id="submission-filters" className={expanded?'sb-sidebar expanded':'sb-sidebar'}>
+        <MobileFilters open={expanded} toggle={expand}><aside id="submission-filters" className={expanded?'sb-sidebar expanded':'sb-sidebar'}>
           <section className="sb-box">
             <h2><SlidersHorizontal size={17}/>Lọc bài nộp</h2>
             <form onSubmit={filter} className="sb-form">
               <label>Trạng thái
-                <select name="verdict" defaultValue={params.get('verdict')||''}>
+                <UiNativeSelect inline name="verdict" defaultValue={params.get('verdict')||''}>
                   <option value="">Mọi trạng thái</option>
                   {Object.entries(names).filter(([key])=>key!=='RUN').map(([key,name])=>
                     <option key={key} value={key}>{key} · {name}</option>)}
-                </select>
+                </UiNativeSelect>
               </label>
               <label>Ngôn ngữ
-                <select name="language" defaultValue={params.get('language')||''} key={data?'loaded':'initial'}>
+                <UiNativeSelect inline name="language" defaultValue={params.get('language')||''} key={data?'loaded':'initial'}>
                   <option value="">Mọi ngôn ngữ</option>
                   {Object.keys(data?.languages??{}).map(lang=><option key={lang} value={lang}>{languageName(lang)}</option>)}
-                </select>
+                </UiNativeSelect>
               </label>
               <label>Bài tập
-                <input type="search" name="q" maxLength={180} placeholder="Tên hoặc mã bài"
+                <UiInput type="search" name="q" maxLength={180} placeholder="Tên hoặc mã bài"
                   defaultValue={params.get('problem')||params.get('q')||''}/>
               </label>
               {mine?<label>Phạm vi bài nộp
-                <select name="entry" defaultValue={scope}>
+                <UiNativeSelect inline name="entry" defaultValue={scope}>
                   <option value="">Tất cả bài nộp</option>
                   <option value="practice">Luyện tập</option>
                   <option value="contest">Trong cuộc thi</option>
                   {/^\d+$/.test(scope)&&<option value={scope}>Phiên thi đã chọn</option>}
-                </select>
+                </UiNativeSelect>
               </label>:<label>Người nộp
-                <input name="username" placeholder="Tên đăng nhập" maxLength={150} defaultValue={params.get('username')||''}/>
+                <UiInput name="username" placeholder="Tên đăng nhập" maxLength={150} defaultValue={params.get('username')||''}/>
               </label>}
               <label>Sắp xếp
-                <select name="best" defaultValue={params.get('best')||''}>
+                <UiNativeSelect inline name="best" defaultValue={params.get('best')||''}>
                   <option value="">Mới nhất</option><option value="1">Tốt nhất mỗi người / bài</option>
-                </select>
+                </UiNativeSelect>
               </label>
               <div className="row between">
-                <button type="reset" className="link" onClick={()=>{if(location.hash!==reset)go(reset.slice(2))}}>Xóa bộ lọc</button>
-                <button className="btn primary" type="submit">Áp dụng</button>
+                <UiButton variant="link" size="default" type="reset" className="link" onClick={()=>{if(location.hash!==reset)go(reset.slice(2))}}>Xóa bộ lọc</UiButton>
+                <UiButton variant="default" size="default" className="btn primary" type="submit">Áp dụng</UiButton>
               </div>
             </form>
           </section>
           {data&&<Summary stats={data.stats}/>}
-        </aside>
+        </aside></MobileFilters>
       </div>
     </>}
   </div>

@@ -1,3 +1,4 @@
+import {Table as UiTable} from '@/components/ui/table'
 import { useEffect, useRef } from 'react'
 import type {Frame} from './Library'
 
@@ -148,9 +149,9 @@ export default function Diagram(props:Props){
         <Cells data={chars?input:a} old={old?list(old.a):undefined} name={chars?'Chuỗi':'a'} s={s} letters={chars} bars={id<=28||id===126}/>}
       {id===58&&<div className="lib-call">{list(s.nxt).map((v,i)=><span key={i}>{i} → {v===-1?'∅':v}</span>)}</div>}
     </>}
-    {tables.slice(0,1).map(k=><div className="diagram-scroll" key={k}><b>{k}</b><table className="lib-grid"><tbody>
+    {tables.slice(0,1).map(k=><div className="diagram-scroll" key={k}><b>{k}</b><UiTable embedded className="lib-grid"><tbody>
       {matrix(s[k]).map((row,i)=><tr key={i}>{row.map((x,j)=><td key={j} data-current={s.i===i&&s.j===j} data-changed={!!old&&matrix(old[k])[i]?.[j]!==x}>{x===1000000?'∞':value(x)}</td>)}</tr>)}
-    </tbody></table></div>)}
+    </tbody></UiTable></div>)}
     {data.filter(([k])=>id!==42&&(!graph||['dist','q','order','ans','parent','color'].includes(k))).slice(0,3).map(([k,x])=>
       <Cells key={k} data={list(x)} name={k} old={old?list(old[k]):undefined} s={s}/>)}
   </div>

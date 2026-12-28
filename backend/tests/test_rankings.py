@@ -278,6 +278,36 @@ class RankingTests(TestCase):
         self.assertEqual(profile["days"], {"2026-02-08": 1})
         self.assertNotIn("private source", str(profile))
 
+    def test_profile_beats_compares_distinct_ac_by_difficulty_with_other_members(self):
+        self.q.difficulty = "Khó"
+        self.q.save()
+        self.submit()
+        self.submit()
+        tie = self.submit()
+        Submission.objects.filter(pk=tie.pk).update(user=self.b)
+        self.submit(problem=self.q, preview=True)
+        self.submit(problem=self.q, entry=self.entry(self.contest(), self.a))
+        self.submit("WA", problem=self.q)
+        User.objects.create(username="inactive", is_active=False)
+        profile = self.profile()
+        self.assertEqual(profile["practice"], [
+            {"level": "Dễ", "total": 1, "solved": 1, "beats": 50},
+            {"level": "Trung bình", "total": 0, "solved": 0, "beats": None},
+            {"level": "Khó", "total": 1, "solved": 0, "beats": 0},
+        ])
+        self.assertEqual(profile["distribution"], {"0": 1, "1": 2})
+        self.submit(problem=self.q)
+        self.assertEqual(self.profile()["practice"][2]["beats"], 100)
+        self.publish(tie, "WA")
+        staff_ac = self.submit()
+        Submission.objects.filter(pk=staff_ac.pk).update(user=self.operator)
+        self.assertEqual(self.profile()["practice"][0]["beats"], 100)
+        staff = self.profile(self.operator)
+        self.assertIsNone(staff["solved_rank"])
+        self.assertEqual(staff["practice"][0]["beats"], 66.67)
+        User.objects.filter(pk__in=[self.b.pk, self.c.pk]).update(is_active=False)
+        self.assertIsNone(self.profile()["practice"][0]["beats"])
+
     def test_profile_activity_counts_only_public_practice(self):
         yesterday = self.now - timedelta(days=1)
         self.submit(at=yesterday)
