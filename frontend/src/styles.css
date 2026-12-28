@@ -68,12 +68,7 @@ dialog::backdrop {background:#12192475}
 .footer .row a:hover {color:#ffffff;text-decoration:underline;text-underline-offset:4px}
 .top {height:72px;justify-content:space-between;gap:20px}
 .brand {gap:11px;flex-shrink:0}
-/* Follow the red mark inside logo.jpg. Its top point is inset farther than the other three. */
-.brand img,.school-logo {
-  object-fit:cover;
-  clip-path:polygon(50% 14%,95% 50%,50% 95%,5% 50%);
-  transform:scale(1.08);
-}
+.brand img,.school-logo {object-fit:cover}
 .brand span {font-size:21px;font-weight:700;letter-spacing:-.035em;line-height:1.15;color:var(--brand)}
 .brand small {display:block;color:var(--ink);font-size:11px;text-transform:uppercase;letter-spacing:0;font-weight:600;margin-top:4px}
 .topnav {gap:clamp(15px,1.55vw,26px);height:100%}
@@ -100,6 +95,7 @@ dialog::backdrop {background:#12192475}
 .content {padding:28px 0 52px;min-height:calc(100vh - 156px);overflow-wrap:anywhere}
 .site-footer {border-top:4px solid var(--brand)}
 .footer {justify-content:space-between;gap:24px;flex-wrap:wrap;padding:30px 0;font-size:13px}
+.footer .brand img {padding:3px;background:white}
 .footer .brand span,.footer .brand small {color:#ffffff}
 .footer .row {gap:20px}
 .stack,.field,.split,.columns {display:grid;gap:var(--space-4);align-content:start;grid-template-columns:minmax(0,1fr);min-width:0}

@@ -9,7 +9,7 @@ import '@fontsource/be-vietnam-pro/500.css'
 import '@fontsource/be-vietnam-pro/600.css'
 import '@fontsource/be-vietnam-pro/700.css'
 import { ThemeProvider, useTheme } from 'next-themes'
-import { GlobalTools } from './components/GlobalTools'
+import { GlobalTools, ThemeSwitch } from './components/GlobalTools'
 import { ConfirmHost } from './components/Confirm'
 import { TooltipProvider } from './components/ui/tooltip'
 import { Toaster } from './components/ui/sonner'
@@ -168,7 +168,7 @@ function App() {
         <UiButton variant="embedded" size="embedded" aria-label="Danh mục" title="Danh mục" aria-controls={menu?'site-menu':undefined} aria-expanded={menu} className="mobile-menu" onClick={e=>toggleMenu(e.currentTarget)}>{menu?<X/>:<Menu/>}<span>Danh mục</span></UiButton>
         {menu&&<div className="dropmenu" role="navigation" aria-label="Danh mục và tài khoản" ref={dropdown} id="site-menu" onClick={()=>setMenu(false)}>
           {solving&&<><UiButton variant="embedded" size="embedded" className="solver-tool" onClick={()=>window.dispatchEvent(new Event('ktdoj:search'))}>Tìm nhanh</UiButton>
-            <UiButton variant="embedded" size="embedded" className="solver-tool" onClick={()=>window.dispatchEvent(new Event('ktdoj:theme'))}>Giao diện</UiButton></>}
+            <ThemeSwitch inMenu/></>}
           {nav.map(([href,title,Icon])=><a key={href} className="narrow" href={'#/'+href} aria-current={active===href?'page':undefined}><Icon size={17}/>{title}</a>)}
           {user&&<a href={'#/profile/'+user.username}><UserRound size={17}/>Hồ sơ công khai</a>}
           {user&&<><a href="#/problems?saved=1"><Bookmark size={17}/>Bài đã lưu</a><a href="#/submissions?mine=1"><History size={17}/>Bài nộp của tôi</a></>}
@@ -206,7 +206,7 @@ function App() {
   return profile?<div className="pf-page" data-theme={dark?'dark':'light'}>{content}</div>:content
 }
 createRoot(document.getElementById('root')!).render(
-  <ThemeProvider attribute={['class','data-theme']} storageKey="ktdoj:theme" defaultTheme="system" disableTransitionOnChange>
+  <ThemeProvider attribute={['class','data-theme']} storageKey="ktdoj:theme" defaultTheme="system">
     <TooltipProvider><App/><ConfirmHost/><Toaster position="bottom-right"/></TooltipProvider>
   </ThemeProvider>
 )

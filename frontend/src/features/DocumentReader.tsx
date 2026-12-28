@@ -22,21 +22,21 @@ export function Attachment({children,...file}:DocumentFile & {children:ReactNode
   const action=archive?'Xem danh sách tệp':resume?'Đọc tiếp trang '+reading.page:'Đọc tài liệu'
   const show=()=>setOpen(true)
   return <div className="knowledge-attachment">
-    <UiButton variant="embedded" size="embedded" type="button" className="knowledge-cover" aria-label={'Mở '+file.title}
-      aria-haspopup="dialog" onClick={show} tabIndex={-1}>
-      <span>{format}</span>
-      <svg viewBox="0 0 140 96" aria-hidden="true">
-        <path d="M-4 80 32 54 62 78 104 37 146 55M32 54 78 18 104 37 98 96M62 78 78 18"/>
-        <circle cx="32" cy="54" r="5"/><circle cx="62" cy="78" r="4"/>
-        <circle cx="78" cy="18" r="5"/><circle cx="104" cy="37" r="6"/>
-      </svg>
-    </UiButton>
     <div className="knowledge-details">
-      {children}
-      <UiButton variant="embedded" size="embedded" type="button" className="knowledge-file" title={file.filename} aria-haspopup="dialog" onClick={show}>
-        <Paperclip size={15}/><span>{file.filename}</span>
+      <UiButton variant="embedded" size="embedded" type="button" className="knowledge-cover" data-format={format} aria-label={'Mở '+file.title}
+        aria-haspopup="dialog" onClick={show} tabIndex={-1}>
+        <span>{format}</span>
+        <svg viewBox="0 0 140 96" aria-hidden="true">
+          <path d="M-4 80 32 54 62 78 104 37 146 55M32 54 78 18 104 37 98 96M62 78 78 18"/>
+          <circle cx="32" cy="54" r="5"/><circle cx="62" cy="78" r="4"/>
+          <circle cx="78" cy="18" r="5"/><circle cx="104" cy="37" r="6"/>
+        </svg>
       </UiButton>
+      {children}
     </div>
+    <UiButton variant="embedded" size="embedded" type="button" className="knowledge-file" title={file.filename} aria-haspopup="dialog" onClick={show}>
+      <Paperclip size={15}/><span>{file.filename}</span>
+    </UiButton>
     <div className="knowledge-actions">
       <UiButton variant="default" size="default" type="button" className="btn primary knowledge-open" aria-haspopup="dialog" onClick={show}>
         {archive?<Archive size={16}/>:<BookOpen size={17}/>}{action}

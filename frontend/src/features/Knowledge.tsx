@@ -3,13 +3,31 @@ import {Button as UiButton} from '@/components/ui/button'
 import {Textarea as UiTextarea} from '@/components/ui/textarea'
 import {ask} from '@/components/Confirm'
 import { Pending } from '../Feedback'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, useApi, dateTime, type PageProps } from '../api/client'
 import { Attachment } from './DocumentReader'
 import { CalendarDays, Plus, Search, UserRound } from 'lucide-react'
 import './Knowledge.css'
 
 type Post = { id:number; title:string; content:string; author:string; created:string; filename:string; can_delete:boolean }
+
+function PostContent({text}:{text:string}) {
+  const paragraph=useRef<HTMLParagraphElement>(null)
+  const [expanded,setExpanded]=useState(false)
+  const [clipped,setClipped]=useState(false)
+  useEffect(()=>{
+    if(expanded) return
+    const node=paragraph.current!
+    const observer=new ResizeObserver(()=>setClipped(node.scrollHeight>node.clientHeight+1))
+    observer.observe(node)
+    return ()=>observer.disconnect()
+  },[expanded])
+  return <div className="knowledge-content">
+    <p ref={paragraph} className={expanded?'':'excerpt'}>{text}</p>
+    {clipped&&<UiButton variant="embedded" size="embedded" className="link" aria-expanded={expanded}
+      onClick={()=>setExpanded(!expanded)}>{expanded?'Thu gọn':'Xem thêm'}</UiButton>}
+  </div>
+}
 
 function PostDetails({post}:{post:Post}) {
   return <>
@@ -20,7 +38,7 @@ function PostDetails({post}:{post:Post}) {
         <time dateTime={post.created}><CalendarDays size={15}/>{dateTime(post.created)}</time>
       </div>
     </header>
-    {post.content&&<p>{post.content}</p>}
+    {post.content&&<PostContent text={post.content}/>}
   </>
 }
 
@@ -74,11 +92,11 @@ export default function Knowledge({ user }: PageProps) {
   return <section className="knowledge">
     <div className="page-head"><div><h1>Chia sẻ kiến thức</h1>
       <p>Đọc bài viết, xem trước tài liệu hoặc tải bản gốc.</p></div>
-    </div>
-    <div className="knowledge-tools">
-      <label className="search"><Search size={18}/><UiInput type="search" aria-label="Tìm bài chia sẻ" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Tên bài hoặc nội dung"/></label>
-      {canShare&&<UiButton variant="default" size="default" className="btn primary" aria-expanded={composing} aria-controls="knowledge-form"
-        onClick={()=>setComposing(!composing)}>{composing?'Thu gọn':<><Plus size={17}/>Chia sẻ tài liệu</>}</UiButton>}
+      <div className="knowledge-tools">
+        <label className="search"><Search size={18}/><UiInput type="search" aria-label="Tìm bài chia sẻ" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Tên bài hoặc nội dung"/></label>
+        {canShare&&<UiButton variant="default" size="default" className="btn primary" aria-expanded={composing} aria-controls="knowledge-form"
+          onClick={()=>setComposing(!composing)}>{composing?'Thu gọn':<><Plus size={17}/>Chia sẻ tài liệu</>}</UiButton>}
+      </div>
     </div>
     {error&&<Pending error={error} retry={reload}/>}
     {canShare&&<form aria-busy={busy} id="knowledge-form" hidden={!composing} className="panel knowledge-form" onSubmit={submit}>
@@ -98,12 +116,14 @@ export default function Knowledge({ user }: PageProps) {
     </div>}
     {data?.posts.length===0&&<div className="card empty" role="status"><p>Chưa có bài chia sẻ phù hợp.</p>
       {query&&<UiButton variant="link" size="default" className="link" onClick={()=>setQuery('')}>Xóa tìm kiếm</UiButton>}</div>}
-    {data?.posts.map(post=><article className="panel knowledge-post" key={post.id}>
-      {post.filename?
-        <Attachment id={post.id} filename={post.filename} title={post.title} author={post.author} viewer={user?.id}>
-          <PostDetails post={post}/>
-        </Attachment>:<PostDetails post={post}/>}
-      {canShare&&post.can_delete&&<UiButton variant="link" size="default" className="link" onClick={()=>remove(post)}>Xóa bài chia sẻ</UiButton>}
-    </article>)}
+    {!!data?.posts.length&&<div className="knowledge-grid">
+      {data.posts.map(post=><article className="panel knowledge-post" key={post.id}>
+        {post.filename?
+          <Attachment id={post.id} filename={post.filename} title={post.title} author={post.author} viewer={user?.id}>
+            <PostDetails post={post}/>
+          </Attachment>:<PostDetails post={post}/>}
+        {canShare&&post.can_delete&&<UiButton variant="link" size="default" className="link" onClick={()=>remove(post)}>Xóa bài chia sẻ</UiButton>}
+      </article>)}
+    </div>}
   </section>
 }

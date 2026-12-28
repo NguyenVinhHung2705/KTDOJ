@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Monitor, Moon, Search, Sun, BookOpen, Trophy, UserRound, ArrowUpRight } from 'lucide-react'
+import { Moon, Search, Sun, BookOpen, Trophy, UserRound, ArrowUpRight } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { api, go } from '@/api/client'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog'
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command'
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from './ui/dropdown-menu'
 
 type Results = {problems:{title:string; code:string}[]; contests:{id:number; title:string}[]; users:string[]}
 type Link = readonly [string,string]
@@ -56,9 +55,6 @@ function SearchBox({pages,close}:{pages:Link[];close:()=>void}) {
 
 export function GlobalTools({pages}:{pages:Link[]}) {
   const [open,setOpen]=useState(false)
-  const [choosing,choose]=useState(false)
-  const {theme,resolvedTheme,setTheme}=useTheme()
-  const Icon=theme==='system'?Monitor:resolvedTheme==='dark'?Moon:Sun
   useEffect(()=>{
     function shortcut(event:KeyboardEvent){
       if(event.defaultPrevented||event.isComposing||event.altKey||!(event.ctrlKey||event.metaKey)||event.key.toLowerCase()!=='k')return
@@ -67,32 +63,32 @@ export function GlobalTools({pages}:{pages:Link[]}) {
       event.preventDefault()
       setOpen(true)
     }
-    const close=()=>{setOpen(false);choose(false)}
+    const close=()=>setOpen(false)
     const search=()=>setOpen(true)
-    const themeMenu=()=>choose(true)
     window.addEventListener('ktdoj:search',search)
-    window.addEventListener('ktdoj:theme',themeMenu)
     window.addEventListener('keydown',shortcut)
     window.addEventListener('hashchange',close)
     return ()=>{
       window.removeEventListener('keydown',shortcut)
       window.removeEventListener('hashchange',close)
       window.removeEventListener('ktdoj:search',search)
-      window.removeEventListener('ktdoj:theme',themeMenu)
     }
   },[])
   return <>
     <Button className="quick-open" variant="ghost" size="icon" title="Tìm nhanh (Ctrl + K)" aria-label="Tìm nhanh" aria-keyshortcuts="Control+k Meta+k" onClick={()=>setOpen(true)}><Search/></Button>
     <Dialog open={open} onOpenChange={setOpen}>{open&&<SearchBox pages={pages} close={()=>setOpen(false)}/>}</Dialog>
-    <DropdownMenu open={choosing} onOpenChange={choose}>
-      <DropdownMenuTrigger asChild><Button variant="ghost" className="theme-open" size="icon" title="Giao diện" aria-label="Giao diện"><Icon/></Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" aria-label="Chọn giao diện">
-        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-          <DropdownMenuRadioItem value="light"><Sun/>Sáng</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="dark"><Moon/>Tối</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="system"><Monitor/>Theo hệ thống</DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ThemeSwitch/>
   </>
+}
+
+export function ThemeSwitch({inMenu=false}:{inMenu?:boolean}) {
+  const {resolvedTheme,setTheme}=useTheme()
+  const dark=resolvedTheme==='dark'
+  return <Button type="button" variant="embedded" size="embedded" role="switch" aria-checked={dark}
+    aria-label="Giao diện tối" title={dark?'Chuyển sang giao diện sáng':'Chuyển sang giao diện tối'}
+    className={inMenu?'solver-tool theme-switch':'theme-open theme-switch'}
+    onClick={()=>setTheme(dark?'light':'dark')}>
+    {inMenu&&'Giao diện tối'}
+    <span className="theme-track" aria-hidden="true"><Sun/><Moon/></span>
+  </Button>
 }

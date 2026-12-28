@@ -72,6 +72,7 @@ try {
     if(published&&!user)posts.push({...posts[0],id:3,filename:'slides.pdf'})
     if(published&&!user)posts.push({...posts[0],id:4,filename:'book.pdf',title:'Tài liệu học tập '.repeat(11)})
     if(published)posts.push({...posts[0],id:2,filename:'demo.md'})
+    if(published&&!user)posts.push({...posts[0],id:5,filename:'',content:'Nội dung bài viết. '.repeat(80)})
     return route.fulfill({json:{can_share:!!user?.admin,posts}})
   })
   await page.goto(origin+'/#/knowledge')
@@ -92,18 +93,31 @@ try {
   user={id:23,username:'reader',admin:false,staff:false,permissions:[]}
   await page.reload()
   await page.locator('.knowledge-post').first().waitFor()
-  assert.equal(await page.locator('.knowledge-form,.knowledge-post .link').count(),0)
+  assert.equal(await page.locator('.knowledge-form').count(),0)
+  assert.equal(await page.getByRole('button',{name:'Xóa bài chia sẻ'}).count(),0)
   assert.equal(await page.getByRole('button',{name:'Chia sẻ tài liệu'}).count(),0)
   user=null
   await page.reload()
   const card=page.locator('.knowledge-post').first()
   await card.waitFor()
-  assert.equal(await page.locator('.knowledge-form,.knowledge-post .link').count(),0)
+  assert.equal(await page.locator('.knowledge-form').count(),0)
+  assert.equal(await page.getByRole('button',{name:'Xóa bài chia sẻ'}).count(),0)
   assert.equal(await card.locator('a').getAttribute('href'),'/api/knowledge/900001/file/')
-  for(const width of [320,390,768,1366]){
+  for(const [width,columns] of [[320,1],[390,1],[768,2],[1366,3]]){
     await page.setViewportSize({width,height:800})
-    assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Long filename overflow at '+width)
+    assert.ok(await page.locator('.knowledge-tools .search').evaluate(label=>{
+      const input=label.querySelector('input')
+      const start=input.getBoundingClientRect().left+parseFloat(getComputedStyle(input).paddingLeft)
+      return start>=label.querySelector('svg').getBoundingClientRect().right+6
+    }),'Search text overlaps icon at '+width)
+    const posts=page.locator('.knowledge-post')
+    assert.equal(await posts.evaluateAll(cards=>cards.filter(c=>c.offsetTop===cards[0].offsetTop).length),columns)
+    assert.ok(await posts.evaluateAll(cards=>cards.every(el=>el.scrollWidth<=el.clientWidth+1)),'Post overflow at '+width)
   }
+  const article=page.locator('.knowledge-post').last()
+  await article.getByRole('button',{name:'Xem thêm'}).click()
+  assert.ok(await article.locator('p').evaluate(el=>el.scrollHeight<=el.clientHeight+1))
+  await article.getByRole('button',{name:'Thu gọn'}).click()
   await card.getByRole('button',{name:'Đọc tài liệu'}).focus()
   await page.keyboard.press('Enter')
   const dialog=page.getByRole('dialog')
