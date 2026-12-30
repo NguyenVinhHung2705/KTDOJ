@@ -1,5 +1,6 @@
 import {Button as UiButton} from '@/components/ui/button'
-import { useEffect, useRef, useState, Suspense, lazy } from 'react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useEffect, useRef, useState, useSyncExternalStore, Suspense, lazy, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BookOpen, Boxes, ChartNoAxesColumn, ChevronDown, History, LogOut,
   Menu, Route, Server, Settings, Trophy, Users, X, UserRound, PanelTop, Send,
@@ -48,6 +49,17 @@ const pageTitles:Record<string,string>={
   imports:'Nhập đề','forgot-password':'Quên mật khẩu',verify:'Xác minh email',resend:'Gửi lại email',reset:'Đặt lại mật khẩu'
 }
 
+function mediaQuery(query:string) {
+  const media=matchMedia(query)
+  const subscribe=(update:()=>void)=>{
+    media.addEventListener('change',update)
+    return ()=>media.removeEventListener('change',update)
+  }
+  return ()=>useSyncExternalStore(subscribe,()=>media.matches)
+}
+const useCompactNav=mediaQuery('(max-width:980px)')
+const useMobileTools=mediaQuery('(max-width:760px)')
+
 function Brand() {
   return <a href="#/problems" className="brand" aria-label="KTDOJ · Trang chủ">
     <img src="/logo.jpg" width="48" height="48" alt=""/>
@@ -58,39 +70,9 @@ function Brand() {
 function App() {
   const [path,setPath] = useState(location.hash)
   const {user,ready,refresh,signout,err,expired,dismiss}=useBrowserSession()
-  const [menu,setMenu] = useState(false)
-  const trigger = useRef<HTMLButtonElement|null>(null)
-  const dropdown = useRef<HTMLDivElement>(null)
-  function toggleMenu(button:HTMLButtonElement){
-    trigger.current=button
-    setMenu(!menu)
-  }
-  useEffect(()=>{
-    if(!menu)return
-    const panel=dropdown.current!
-    const links=Array.from(panel.querySelectorAll<HTMLElement>('a,button')).filter(el=>el.offsetWidth)
-    links[0]?.focus({preventScroll:true})
-    function closeOutside(event:FocusEvent){
-      if(event.target instanceof Node&&!panel.parentElement?.contains(event.target))setMenu(false)
-    }
-    function keydown(event:KeyboardEvent){
-      if(event.key==='Escape'){
-        event.preventDefault()
-        setMenu(false)
-        trigger.current?.focus()
-      }else if(event.key==='Home'||event.key==='End'){
-        event.preventDefault()
-        links[event.key==='Home'?0:links.length-1]?.focus()
-      }else if(event.key==='ArrowDown'||event.key==='ArrowUp'){
-        event.preventDefault()
-        const index=links.indexOf(document.activeElement as HTMLElement)
-        links[(index+(event.key==='ArrowDown'?1:-1)+links.length)%links.length]?.focus()
-      }
-    }
-    document.addEventListener('focusin',closeOutside)
-    document.addEventListener('keydown',keydown)
-    return ()=>{document.removeEventListener('focusin',closeOutside);document.removeEventListener('keydown',keydown)}
-  },[menu])
+  const [menu,setMenu]=useState<'account'|'links'|null>(null)
+  const compact=useCompactNav()
+  const mobile=useMobileTools()
   const {resolvedTheme}=useTheme()
   const dark=resolvedTheme==='dark'
   const tools=<GlobalTools key={user?.id} pages={[
@@ -107,11 +89,11 @@ function App() {
     document.title=(key==='problem'&&parts[1]?parts[1]+' · ':'')+name+' · KTDOJ'
   },[path])
   useEffect(()=>{
-    function route() { setPath(location.hash); setMenu(false); window.scrollTo(0,0) }
+    function route() { setPath(location.hash); setMenu(null); window.scrollTo(0,0) }
     window.addEventListener('hashchange',route)
     return ()=>window.removeEventListener('hashchange',route)
   },[])
-  useEffect(()=>{setMenu(false)},[user?.id])
+  useEffect(()=>{setMenu(null)},[user?.id,compact,mobile])
   const verification = ['verify','resend'].includes(key)
   const authPage = verification || ['login','register','forgot-password'].includes(key)
   const previousRoute=useRef(path)
@@ -130,7 +112,7 @@ function App() {
     if(authPage && !verification && user) location.replace('#/'+destination)
   },[authPage,verification,user,destination])
   const logout = async()=> {
-    if(await signout()){ setMenu(false); go('problems') }
+    if(await signout()){ setMenu(null); go('problems') }
   }
   const skip=<a className="skip" href="#main" onClick={e=>{e.preventDefault();document.getElementById('main')?.focus()}}>Đến nội dung</a>
   const connection=err&&<Pending error={err} retry={refresh}/>
@@ -149,10 +131,44 @@ function App() {
   </>
   const solving = key==='problem'
   const profile = key==='profile'
-  const login = <UiButton variant="embedded" size="embedded" className="login-btn" onClick={requireLogin}>Đăng nhập</UiButton>
+  const login = <UiButton variant="ghost" size="sm" className="login-btn" onClick={requireLogin}>Đăng nhập</UiButton>
+  function siteMenu(id:'account'|'links',trigger:ReactElement){
+    return <DropdownMenu open={menu===id} onOpenChange={open=>setMenu(open?id:null)}>
+      <DropdownMenuTrigger asChild aria-controls={menu===id?'site-menu':undefined}>{trigger}</DropdownMenuTrigger>
+      <DropdownMenuContent className="dropmenu" align="end" sideOffset={8} collisionPadding={12}
+        id="site-menu" aria-label="Danh mục và tài khoản" loop
+        onCloseAutoFocus={e=>{if(location.hash!==path)e.preventDefault()}}>
+        {solving&&mobile&&<>
+          <DropdownMenuItem onSelect={()=>requestAnimationFrame(()=>window.dispatchEvent(new Event('ktdoj:search')))}>Tìm nhanh</DropdownMenuItem>
+          <ThemeSwitch inMenu/>
+          <DropdownMenuSeparator/>
+        </>}
+        {(compact||solving)&&<>
+          {nav.map(([href,title,Icon])=><DropdownMenuItem key={href} asChild>
+            <a href={'#/'+href} aria-current={active===href?'page':undefined}><Icon/>{title}</a>
+          </DropdownMenuItem>)}
+          <DropdownMenuSeparator/>
+        </>}
+        {user&&<>
+          <DropdownMenuItem asChild><a href={'#/profile/'+user.username}><UserRound/>Hồ sơ công khai</a></DropdownMenuItem>
+          <DropdownMenuItem asChild><a href="#/problems?saved=1"><Bookmark/>Bài đã lưu</a></DropdownMenuItem>
+          <DropdownMenuItem asChild><a href="#/submissions?mine=1"><History/>Bài nộp của tôi</a></DropdownMenuItem>
+        </>}
+        <DropdownMenuItem asChild><a href="#/teams"><Users/>Đội của tôi</a></DropdownMenuItem>
+        <DropdownMenuItem asChild><a href="#/proposals"><Send/>Đề xuất bài</a></DropdownMenuItem>
+        <DropdownMenuItem asChild><a href="#/status"><Server/>Máy chấm</a></DropdownMenuItem>
+        {user?.staff&&<DropdownMenuItem asChild><a href="#/manage"><PanelTop/>Quản trị</a></DropdownMenuItem>}
+        {user&&<>
+          <DropdownMenuSeparator/>
+          <DropdownMenuItem asChild><a href="#/account"><Settings/>Tài khoản</a></DropdownMenuItem>
+          <DropdownMenuItem onSelect={logout}><LogOut/>Đăng xuất</DropdownMenuItem>
+        </>}
+        {!user&&(mobile||solving)&&<DropdownMenuItem onSelect={()=>enter('register')}>Đăng ký</DropdownMenuItem>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  }
   const content = <>
     {skip}
-    {menu&&<div className="menu-bg" onClick={()=>setMenu(false)}/>}
     <header className={solving?'app-header compact solve-header':'app-header site-head'}>
       <div className="shell top">
       <Brand/>
@@ -162,24 +178,11 @@ function App() {
         {tools}
         {!user?<>{login}
           {!solving&&<UiButton variant="default" size="default" className="btn primary register" onClick={()=>enter('register')}>Đăng ký</UiButton>}</>:
-          <UiButton variant="embedded" size="embedded" className="identity" onClick={e=>toggleMenu(e.currentTarget)} aria-controls={menu?'site-menu':undefined} aria-expanded={menu} aria-label={user.username}>
+          siteMenu('account',<UiButton variant="ghost" size="sm" className="identity" aria-label={user.username}>
             <Avatar name={user.username} url={user.avatar_url} compact/>
-            <span>{user.username}</span><ChevronDown size={16}/></UiButton>}
-        <UiButton variant="embedded" size="embedded" aria-label="Danh mục" title="Danh mục" aria-controls={menu?'site-menu':undefined} aria-expanded={menu} className="mobile-menu" onClick={e=>toggleMenu(e.currentTarget)}>{menu?<X/>:<Menu/>}<span>Danh mục</span></UiButton>
-        {menu&&<div className="dropmenu" role="navigation" aria-label="Danh mục và tài khoản" ref={dropdown} id="site-menu" onClick={()=>setMenu(false)}>
-          {solving&&<><UiButton variant="embedded" size="embedded" className="solver-tool" onClick={()=>window.dispatchEvent(new Event('ktdoj:search'))}>Tìm nhanh</UiButton>
-            <ThemeSwitch inMenu/></>}
-          {nav.map(([href,title,Icon])=><a key={href} className="narrow" href={'#/'+href} aria-current={active===href?'page':undefined}><Icon size={17}/>{title}</a>)}
-          {user&&<a href={'#/profile/'+user.username}><UserRound size={17}/>Hồ sơ công khai</a>}
-          {user&&<><a href="#/problems?saved=1"><Bookmark size={17}/>Bài đã lưu</a><a href="#/submissions?mine=1"><History size={17}/>Bài nộp của tôi</a></>}
-          <a href="#/teams"><Users size={17}/>Đội của tôi</a>
-          <a href="#/proposals"><Send size={17}/>Đề xuất bài</a>
-          <a href="#/status"><Server size={17}/>Máy chấm</a>
-          {user?.staff&&<a href="#/manage"><PanelTop size={17}/>Quản trị</a>}
-          {user&&<><a href="#/account"><Settings size={17}/>Tài khoản</a>
-            <UiButton variant="embedded" size="embedded" onClick={logout}><LogOut size={17}/>Đăng xuất</UiButton></>}
-          {!user&&<UiButton variant="embedded" size="embedded" className="menu-register" onClick={()=>enter('register')}>Đăng ký</UiButton>}
-        </div>}
+            <span>{user.username}</span><ChevronDown size={16}/></UiButton>)}
+        {(!user||compact||solving)&&siteMenu('links',<UiButton variant="ghost" size="icon" aria-label="Danh mục"
+          title="Danh mục" className="mobile-menu">{menu==='links'?<X/>:<Menu/>}<span>Danh mục</span></UiButton>)}
       </div>
     </div></header>
     <main id="main" tabIndex={-1} className={'shell content '+(key==='problem'?'wide':key==='manage'||key==='imports'?'management':'')}>
@@ -200,7 +203,12 @@ function App() {
     </nav>}
     {!profile&&!solving&&key!=='manage'&&key!=='imports'&&<footer className="site-footer"><div className="shell footer">
       <Brand/>
-      <div className="row"><a href="#/submissions">Bài nộp</a><a href="#/teams">Đội thi</a><a href="#/proposals">Đề xuất bài</a><a href="#/status"><Server size={15}/>Máy chấm</a></div>
+      <nav className="footer-links" aria-label="Liên kết cuối trang">
+        <a href="#/submissions"><History size={16} aria-hidden="true"/>Bài nộp</a>
+        <a href="#/teams"><Users size={16} aria-hidden="true"/>Đội thi</a>
+        <a href="#/proposals"><Send size={16} aria-hidden="true"/>Đề xuất bài</a>
+        <a href="#/status"><Server size={16} aria-hidden="true"/>Máy chấm</a>
+      </nav>
     </div></footer>}
   </>
   return profile?<div className="pf-page" data-theme={dark?'dark':'light'}>{content}</div>:content

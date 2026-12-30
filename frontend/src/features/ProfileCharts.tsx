@@ -116,7 +116,7 @@ export function Practice({p}:Props){
       <small>{number(p.attempting)} đang làm</small>
     </div>
     <div className="pf-levels" onKeyDown={e=>{if(e.key==='Escape'){setHover(null);setChoice(null)}}}>
-      {p.practice.map(({level,solved,total,beats},i)=><UiButton variant="embedded" size="embedded" type="button" key={level}
+      {p.practice.map(({level,solved,total,beats},i)=><UiButton variant="option" size="fit" type="button" key={level}
         aria-pressed={active===i}
         aria-label={level+', đã giải '+solved+'/'+total+(beats==null?', chưa đủ dữ liệu so sánh':', vượt qua '+beats.toFixed(2)+'% học viên khác')}
         onPointerEnter={e=>{if(e.pointerType==='mouse')setHover(i)}}
@@ -178,14 +178,14 @@ export function Achievements({p}:Props) {
   const earned=list.filter(b=>b.won), locked=list.filter(b=>!b.won)
   const featured=[...earned.slice(-3).reverse(),...locked].slice(0,3)
   return <section className="pf-card pf-badges">
-    <UiButton variant="embedded" size="embedded" className="pf-between" aria-label="Xem tất cả huy hiệu" onClick={()=>toggle(true)}>
+    <UiButton variant="ghost" size="fit" className="pf-between" aria-label="Xem tất cả huy hiệu" onClick={()=>toggle(true)}>
       <span><small>Huy hiệu</small><strong>{earned.length}</strong></span><ArrowRight size={22}/></UiButton>
     <div className="pf-emblems">{featured.map(b=><Emblem key={b.title} item={b}/>)}</div>
     <small>{earned.length?'Huy hiệu nổi bật':'Huy hiệu tiếp theo'}</small>
     <b>{earned.length?featured[0].title:featured[0].hint}</b>
     {open&&<Modal className="pf-collection" close={()=>toggle(false)} title="Bộ sưu tập huy hiệu">
       <div className="pf-between"><h2>Huy hiệu · {earned.length}/{list.length}</h2>
-        <UiButton variant="embedded" size="embedded" aria-label="Đóng" onClick={()=>toggle(false)}><X size={20}/></UiButton></div>
+        <UiButton variant="ghost" size="icon-sm" aria-label="Đóng" onClick={()=>toggle(false)}><X size={20}/></UiButton></div>
       <div>{list.map(b=><div key={b.title}>
         <Emblem item={b}/><div><b>{b.title}</b><small>{b.hint}</small></div>
         {b.won?<Check size={18} color="var(--pf-green)" aria-label="Đã đạt"/>:<LockKeyhole size={15} aria-label="Chưa đạt"/>}

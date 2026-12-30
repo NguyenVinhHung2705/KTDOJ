@@ -1,3 +1,5 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Checkbox } from '@/components/ui/checkbox'
 import {Button as UiButton} from '@/components/ui/button'
 import {Badge as UiBadge} from '@/components/ui/badge'
 import {Input as UiInput} from '@/components/ui/input'
@@ -131,10 +133,10 @@ function ScheduleList() {
     <div className="page-head ct-schedule-head">
       <h1>Cuộc thi</h1>
       <div className="row ct-schedule-actions">
-        <a className="btn" href="#/contests/history"><History />Lịch sử thi</a>
-        <a className="btn" href="#/teams"><Users />Đội của tôi</a>
-        <a className="btn" href="#/contests/mine">Cuộc thi của tôi</a>
-        <a className="btn primary" href="#/contests/new"><Plus />Tạo cuộc thi</a>
+        <UiButton asChild variant="outline"><a className="btn" href="#/contests/history"><History />Lịch sử thi</a></UiButton>
+        <UiButton asChild variant="outline"><a className="btn" href="#/teams"><Users />Đội của tôi</a></UiButton>
+        <UiButton asChild variant="outline"><a className="btn" href="#/contests/mine">Cuộc thi của tôi</a></UiButton>
+        <UiButton asChild variant="default"><a className="btn primary" href="#/contests/new"><Plus />Tạo cuộc thi</a></UiButton>
       </div>
     </div>
     <div className="card ct-filters ct-schedule-filters" data-open={open}>
@@ -178,9 +180,9 @@ function ScheduleList() {
                 </div>
                 {c.reason && <p className="error">{c.reason}</p>}
               </div>
-              <a className={'btn' + (c.status === 'live' ? ' primary' : '')} href={'#/contests/' + c.id}>
+              <UiButton asChild variant={c.status==='live'?'default':'outline'}><a className={'btn' + (c.status === 'live' ? ' primary' : '')} href={'#/contests/' + c.id}>
                 {c.status === 'live' ? 'Vào cuộc thi' : c.virtual ? 'Kết quả và thi ảo' : 'Xem chi tiết'}<ArrowRight />
-              </a>
+              </a></UiButton>
             </article>)}
           </div>
         </section>
@@ -229,7 +231,7 @@ function PersonalHistory() {
 }
 
 function Back() {
-  return <a className="btn" href="#/contests"><ArrowLeft />Lịch thi</a>
+  return <UiButton asChild variant="outline"><a className="btn" href="#/contests"><ArrowLeft />Lịch thi</a></UiButton>
 }
 
 function Clock({ now, target, label, begins }: { now: string; target: string; label: string; begins?: string }) {
@@ -296,7 +298,7 @@ function Register({ c, user, requireLogin, reload }: Pick<PageProps, 'user' | 'r
     </div>}
     <div className="row ct-spread">
       {user && <label className="row ct-check">
-        <input required type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} />
+        <Checkbox required checked={agreed} onCheckedChange={checked=> setAgreed(checked===true)} />
         {virtual ? 'Tôi sẵn sàng bắt đầu tính giờ' : 'Tôi đồng ý với điều lệ cuộc thi'}
       </label>}
       <UiButton variant="default" size="default" className="btn primary" disabled={busy}>{user ? action : 'Đăng nhập để ' + action.toLocaleLowerCase()}<ArrowRight /></UiButton>
@@ -406,7 +408,7 @@ function ContestDetail(props: PageProps) {
     <p>{c.reason || (props.user ? 'Không tìm thấy phiên thi ảo của bạn.' : 'Đăng nhập để xem phiên thi ảo của bạn.')}</p>
     <div className="row">
       {!props.user && <UiButton variant="default" size="default" className="btn primary" onClick={props.requireLogin}>Đăng nhập</UiButton>}
-      <a className="btn" href={'#/' + path}>Về kỳ thi chính thức</a>
+      <UiButton asChild variant="outline"><a className="btn" href={'#/' + path}>Về kỳ thi chính thức</a></UiButton>
     </div>
   </div>
   const virtual = wantVirtual && !!c.practice && !!c.virtual_board
@@ -415,15 +417,16 @@ function ContestDetail(props: PageProps) {
   const board = virtual && c.virtual_board ? c.virtual_board : c.board
   const playing = !!entry?.accepted && seconds(entry.start, c.now) >= 0 && seconds(c.now, entry.end) > 0 && !c.reason
   const mine = board.rows.find(r => r.entry_id === entry?.id)
-  return <>
-    <div className="row ct-spread">
-      <Back />
-      {c.private && <a className="btn" href="#/contests/mine">Cuộc thi của tôi</a>}
-      {c.practice && <div className="tabs">
-        <UiButton variant="embedded" size="embedded" className={!virtual ? 'active' : ''} onClick={() => go(path)}>Chính thức</UiButton>
-        <UiButton variant="embedded" size="embedded" className={virtual ? 'active' : ''} onClick={() => go(path + '/virtual')}>Phiên thi ảo</UiButton>
-      </div>}
-    </div>
+  const current = virtual ? 'virtual' : 'official'
+  const header = <div className="row ct-spread">
+    <Back />
+    {c.private && <UiButton asChild variant="outline"><a className="btn" href="#/contests/mine">Cuộc thi của tôi</a></UiButton>}
+    {c.practice && <TabsList variant="line" aria-label="Phiên thi">
+      <TabsTrigger value="official">Chính thức</TabsTrigger>
+      <TabsTrigger value="virtual">Phiên thi ảo</TabsTrigger>
+    </TabsList>}
+  </div>
+  const details = <>
     {error && <div className="error" role="alert">Mất kết nối. Dữ liệu lưu từ {dateTime(c.now)}. <UiButton variant="outline" size="default" className="btn" onClick={reload}>Thử lại</UiButton></div>}
     <div className="card ct-summary ct-featured">
       <div className="row ct-spread">
@@ -449,7 +452,7 @@ function ContestDetail(props: PageProps) {
     {!virtual && c.practice && !c.reason && seconds(c.now, c.practice.end) > 0 &&
       <div className="ct-note row ct-spread">
         <span>Phiên thi ảo của bạn kết thúc lúc {dateTime(c.practice.end)}.</span>
-        <a className="btn primary" href={'#/' + path + '/virtual'}>Tiếp tục thi ảo<ArrowRight /></a>
+        <UiButton asChild variant="default"><a className="btn primary" href={'#/' + path + '/virtual'}>Tiếp tục thi ảo<ArrowRight /></a></UiButton>
       </div>}
     {c.reason && <div className="error">Cuộc thi đã bị hủy · {c.reason}</div>}
     {c.controls && <RoomControls id={c.id} controls={c.controls} upcoming={c.status==='upcoming'}
@@ -471,8 +474,8 @@ function ContestDetail(props: PageProps) {
                 </div>
               </div>
               {task.code && (playing || !!c.controls || (c.status === 'ended' && (!c.practice || seconds(c.now, c.practice.end) <= 0))) && !error &&
-                <a className={playing ? 'btn primary' : 'btn'} href={'#/problem/' + task.code + (playing ? '/' + entry?.id : '')}>
-                  {playing ? 'Làm bài' : c.status === 'live' ? 'Xem đề' : 'Luyện tập'}<ArrowRight /></a>}
+                <UiButton asChild variant={playing?'default':'outline'}><a className={playing ? 'btn primary' : 'btn'} href={'#/problem/' + task.code + (playing ? '/' + entry?.id : '')}>
+                  {playing ? 'Làm bài' : c.status === 'live' ? 'Xem đề' : 'Luyện tập'}<ArrowRight /></a></UiButton>}
             </div>)}
       </div>
       <div className="card stack">
@@ -497,6 +500,12 @@ function ContestDetail(props: PageProps) {
       <Pager page={page} pages={c.submissions.pages} set={setPage} />
     </div>}
   </>
+  if (!c.practice) return <>{header}{details}</>
+  return <Tabs className="view-tabs ct-sessions" value={current} activationMode="manual"
+    onValueChange={value=>go(value==='virtual'?path+'/virtual':path)}>
+    {header}
+    <TabsContent className="stack" value={current}>{details}</TabsContent>
+  </Tabs>
 }
 
 function TeamPanel({ team, owner, reload, limit }: { team: Team; owner: boolean; reload: () => void; limit: number }) {

@@ -32,14 +32,8 @@
 .lr-stairs {position:absolute;right:1%;height:100%;width:42%;z-index:-1;pointer-events:none}
 .lr-guest .lr-stairs {right:2%;width:44%}
 .lr-state {display:flex;align-items:center;gap:7px;color:var(--brand);font-weight:600;font-size:13px;margin-bottom:8px}
-.lr progress {display:block;height:8px;appearance:none;border:none;border-radius:4px;overflow:hidden;background:var(--subtle)}
-.lr progress::-webkit-progress-bar {background:var(--subtle)}
-.lr progress::-webkit-progress-value {background:var(--solid);border-radius:4px}
-.lr progress::-moz-progress-bar {background:var(--solid)}
-.lr-intro progress {max-width:290px;margin-top:8px}
+.lr-intro [data-slot=progress] {max-width:290px;margin-top:8px}
 .lr-state[data-complete=true] {color:var(--positive)}
-.lr-intro:has([data-complete=true]) progress::-webkit-progress-value {background:var(--positive)}
-.lr-intro:has([data-complete=true]) progress::-moz-progress-bar {background:var(--positive)}
 .lr-intro>.btn {margin-top:20px;max-width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere}
 .lr-intro>.btn svg {flex:none}
 .lr-nav {position:sticky;top:16px}
@@ -49,14 +43,8 @@
 .lr-progress {background:var(--ink);padding:20px;color:#ffffff}
 .lr-progress strong {font-size:15px}
 .lr-progress span {color:#e1e3e6;font-size:13px}
-.lr-progress progress {margin-top:14px;background:#51555a;height:6px}
-.lr-progress progress::-webkit-progress-bar {background:#51555a}
-.lr-progress progress::-webkit-progress-value {background:#ff777c}
-.lr-progress progress::-moz-progress-bar {background:#ff777c}
-.lr-tabs {display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
-.lr-tabs button {font-weight:500;color:var(--muted);padding-block:13px;font-size:13px}
-.lr-tabs button[aria-pressed=true] {box-shadow:inset 0 -3px var(--brand);font-weight:600;color:var(--brand)}
-.lr-tabs button:hover {background:var(--brand-faint);color:var(--brand)}
+.lr-progress [data-slot=progress] {margin-top:14px;background:#51555a;height:6px;--progress-color:#ff777c}
+.lr-intro:has([data-complete=true]) [data-slot=progress] {--progress-color:var(--positive)}
 .lr-list {max-height:min(630px,calc(100dvh - 195px));overflow:auto;scrollbar-width:thin;padding-block:6px}
 .lr-choice,.lr-prerequisite {
   display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;text-align:left;
@@ -181,7 +169,7 @@
   .lr-intro .row {gap:8px;margin-top:14px}
   .lr-intro .btn {font-size:12px;padding-inline:10px}
   .lr-intro>.btn {width:100%;margin-top:14px;justify-content:space-between}
-  .lr-intro progress {max-width:100%}
+  .lr-intro [data-slot=progress] {max-width:100%}
   .lr-section-heading {padding-block:14px;gap:4px 10px}
   .lr-section-heading h2 {font-size:17px}
   .lr-section-heading small {font-size:12px}

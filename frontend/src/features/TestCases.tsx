@@ -1,3 +1,4 @@
+import { Checkbox } from '@/components/ui/checkbox'
 import {Button as UiButton} from '@/components/ui/button'
 import {Textarea as UiTextarea} from '@/components/ui/textarea'
 import {ask} from '@/components/Confirm'
@@ -118,7 +119,7 @@ export function TestInputs({tests,runAll,blocked}:{tests:ReturnType<typeof useTe
   return <div className="sd-inputs">
     <div className="tc-toolbar">
       <TestStrip selected={active.id}>
-        {cases.map((c,i)=><UiButton variant="embedded" size="embedded" key={c.id} aria-pressed={selection===i}
+        {cases.map((c,i)=><UiButton variant="option" size="fit" key={c.id} aria-pressed={selection===i}
           onClick={()=>choose(i)}>{c.name}{c.sample&&c.input!==c.sample.input?' •':''}</UiButton>)}
       </TestStrip>
       <UiButton variant="ghost" size="icon" className="icon tc-add" title={full?'Tối đa 10 test tự nhập':'Thêm test'}
@@ -138,8 +139,8 @@ export function TestInputs({tests,runAll,blocked}:{tests:ReturnType<typeof useTe
     </div>
     <div className="tc-bottom">
       <small title="Giới hạn mỗi ô 16 KiB">{bytes(active.input).toLocaleString('vi-VN')} / 16.384 B</small>
-      {!sample&&<label><input type="checkbox" checked={active.expected!==undefined} onChange={async e=>{
-        if(e.target.checked)edit({expected:''})
+      {!sample&&<label><Checkbox checked={active.expected!==undefined} onCheckedChange={async checked=>{
+        if(checked===true)edit({expected:''})
         else if(!active.expected||await ask('Bỏ đầu ra mong đợi đã nhập?'))edit({expected:undefined})
       }}/>Đầu ra mong đợi</label>}
       {sample&&<small>Chạy thử không tính điểm</small>}

@@ -66,7 +66,7 @@ function Polygon({topics,onClose,onSaved}:{topics:Overview['topics'];onClose:()=
     </div>
     <form onSubmit={submit} onChange={()=>{show(null);report('')}}>
       <fieldset disabled={busy}>
-        <label className="field">Tệp ZIP · tối đa 272 MiB<input name="file" type="file" accept=".zip" required/></label>
+        <label className="field">Tệp ZIP · tối đa 272 MiB<UiInput name="file" type="file" accept=".zip" required/></label>
         <div className="mg-pair">
           <label className="field">Mã bài<UiInput name="code" required maxLength={50} placeholder="ví dụ aplusb"/></label>
           <label className="field">Chủ đề<UiNativeSelect inline name="topic" required>
@@ -208,8 +208,8 @@ function Dashboard({data,reload,polygon,show,saved,created}:{
         <UiButton variant="outline" size="default" className="btn" onClick={reload} title="Làm mới" aria-label="Làm mới"><RefreshCw size={16}/></UiButton>
         {add&&<>
           <UiButton variant="outline" size="default" className="btn" onClick={()=>show(true)}><FileArchive size={16}/>Gói Polygon</UiButton>
-          <a className="btn" href="#/imports"><FolderOpen size={16}/>Nhập đề và sinh test</a>
-          <a className="btn primary" href={add}><Plus size={17}/>Tạo bài tập</a>
+          <UiButton asChild variant="outline"><a className="btn" href="#/imports"><FolderOpen size={16}/>Nhập đề và sinh test</a></UiButton>
+          <UiButton asChild variant="default"><a className="btn primary" href={add}><Plus size={17}/>Tạo bài tập</a></UiButton>
         </>}
       </div>
     </header>

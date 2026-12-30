@@ -88,8 +88,8 @@ function SessionPicker({p,reload}:{p:Task;reload:()=>void}) {
           <small>#{s.id} · {s.virtual?'Thi ảo · ':''}{s.format} · {s.maximum} điểm</small>
           <span><Clock size={15}/> Còn {remaining(Date.parse(s.deadline)-time)}</span>
         </div>
-        <a className="btn primary" href={'#/problem/'+encodeURIComponent(p.code)+'/'+s.entry}
-          aria-label={single?'Tiếp tục thi':'Chọn '+s.title+' #'+s.id}>{single?'Tiếp tục thi':'Chọn cuộc thi'}</a>
+        <UiButton asChild variant="default"><a className="btn primary" href={'#/problem/'+encodeURIComponent(p.code)+'/'+s.entry}
+          aria-label={single?'Tiếp tục thi':'Chọn '+s.title+' #'+s.id}>{single?'Tiếp tục thi':'Chọn cuộc thi'}</a></UiButton>
       </div>)}
       <small>Mỗi phiên thi có bản nháp và lịch sử nộp bài riêng.</small>
     </>}
@@ -200,7 +200,7 @@ function Statement({p,path,user,requireLogin,ended,discuss,write}:{p:Task;path:s
     {organizing&&<div className="sd-collections">
       <div className="row"><UiInput className="grow" aria-label="Tên danh sách" value={label} onChange={e=>setLabel(e.target.value)} maxLength={60}/>
       <UiButton variant="outline" size="default" className="btn" disabled={saving||!label.trim()} onClick={()=>save(label,true)}>Lưu vào danh sách</UiButton></div>
-      <div className="row">{lists.map((name:string)=><UiButton variant="embedded" size="embedded" className="badge" title="Bỏ lưu" key={name} onClick={()=>save(name,false)}>{name} ×</UiButton>)}</div>
+      <div className="row">{lists.map((name:string)=><UiButton variant="ghost" size="fit" className="badge" title="Bỏ lưu" key={name} onClick={()=>save(name,false)}>{name} ×</UiButton>)}</div>
     </div>}
     {err&&<div className="error">{err}</div>}
     <div className="sd-foot">
@@ -238,7 +238,7 @@ export default function Problem(props:PageProps) {
   const path='problems/'+encodeURIComponent(parts[1])
   const {data,error,reload}=useApi<Task>(path+(parts[2]?'?entry='+encodeURIComponent(parts[2]):''))
   if(!data)return <Pending error={error} retry={reload} label="Đang tải đề bài…">
-    {parts[2]&&<a className="btn" href={'#/problem/'+encodeURIComponent(parts[1])}>Mở từ kho bài tập</a>}
+    {parts[2]&&<UiButton asChild variant="outline"><a className="btn" href={'#/problem/'+encodeURIComponent(parts[1])}>Mở từ kho bài tập</a></UiButton>}
   </Pending>
   if(!parts[2]&&data.locked)return <SessionPicker p={data} reload={reload}/>
   return <Workspace {...props} p={data} path={path}/>
@@ -269,7 +269,7 @@ function PracticeNavigation({code}:{code:string}){
       <UiButton variant="ghost" size="icon" className="icon" title="Bài tiếp theo" aria-label="Bài tiếp theo" disabled={loading} onClick={()=>jump(1)}><ChevronRight size={17}/></UiButton>
       <UiButton variant="ghost" size="icon" className="icon" title="Bài ngẫu nhiên" aria-label="Bài ngẫu nhiên" disabled={loading} onClick={()=>jump(0)}><Shuffle size={16}/></UiButton>
     </div>
-    {error&&<UiButton variant="embedded" size="embedded" className="sd-jump-error" onClick={()=>setError('')}>{error} ×</UiButton>}
+    {error&&<UiButton variant="ghost" size="fit" className="sd-jump-error" onClick={()=>setError('')}>{error} ×</UiButton>}
   </>
 }
 
@@ -373,9 +373,9 @@ function Workspace(props:PageProps & {p:Task;path:string}){
   const status=<>
     {p.exam&&<div className={'sd-session-bar'+(ended?' ended':'')}>
       <span>{ended?'Cuộc thi đã kết thúc':p.exam.virtual?'Thi ảo':'Đang thi'} · <b>{p.exam.title}</b> #{p.exam.id}</span>
-      {ended ? <a className="btn" href={problemUrl}>
+      {ended ? <UiButton asChild variant="outline"><a className="btn" href={problemUrl}>
         {otherSessions?'Chọn phiên đang thi':'Luyện tập'}
-      </a> : otherSessions&&<a className="link" href={problemUrl}>Đổi cuộc thi</a>}
+      </a></UiButton> : otherSessions&&<a className="link" href={problemUrl}>Đổi cuộc thi</a>}
     </div>}
     {issue&&<div className="sd-alert" role="alert">{issue}
       {err&&<UiButton variant="link" size="default" className="link" onClick={()=>msg('')}>Đóng</UiButton>}
@@ -398,7 +398,7 @@ function Workspace(props:PageProps & {p:Task;path:string}){
           }}>
             <Braces size={15}/>Snippet</UiButton>
           <UiButton variant="link" size="default" className="link" disabled={draft.loading} onClick={()=>file.current?.click()}><Import size={15}/>Mở tệp</UiButton>
-          <input ref={file} hidden type="file" accept={acceptedFiles} onChange={e=>{
+          <UiInput ref={file} hidden type="file" accept={acceptedFiles} onChange={e=>{
             const picked=e.target.files?.[0];if(picked)draft.upload(picked);e.target.value=''
           }}/>
         </>}
@@ -409,7 +409,7 @@ function Workspace(props:PageProps & {p:Task;path:string}){
           {dark?<Sun size={16}/>:<Moon size={16}/>}</UiButton>
       </div>
     </div>
-    {!user&&<UiButton variant="embedded" size="embedded" className="sd-login link" onClick={loginToWrite}><LogIn size={15}/>Đăng nhập để viết và chạy mã <ChevronRight size={15}/></UiButton>}
+    {!user&&<UiButton variant="link" size="fit" className="sd-login link" onClick={loginToWrite}><LogIn size={15}/>Đăng nhập để viết và chạy mã <ChevronRight size={15}/></UiButton>}
     {draft.error&&<div role="alert" className="sd-alert">{draft.error}</div>}
     {user&&settings&&<EditorSettings close={()=>openSettings(false)} language={language} prefs={prefs}/>}
     {user&&snippetDialog&&<SnippetDialog close={()=>openSnippets(false)} language={language} snippets={snippets}
@@ -418,7 +418,7 @@ function Workspace(props:PageProps & {p:Task;path:string}){
       value={source} update={draft.update} snippets={snippets.all[language]}/>
     {user&&<div className="sd-caption">
       <span>{!draft.warning&&<CloudCheck size={14}/>} {filename||(draft.warning?'Chưa lưu':'Bản nháp trên trình duyệt')}</span>
-      <UiButton variant="embedded" size="embedded" className="sd-spaces" title="Chỉnh số dấu cách" onClick={()=>openSettings(true)}>
+      <UiButton variant="ghost" size="fit" className="sd-spaces" title="Chỉnh số dấu cách" onClick={()=>openSettings(true)}>
         Spaces: {prefs.all[language].spaces}
       </UiButton>
       <span>{bytes(source)} B</span>

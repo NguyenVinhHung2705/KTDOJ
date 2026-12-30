@@ -13,6 +13,32 @@
 }
 :root {--popover:var(--panel);--popover-foreground:var(--ink);--border:var(--line)}
 [data-slot=button]:is([data-variant=default],[data-variant=destructive]),[data-slot=alert-dialog-action] {color:white}
+/* Line tabs keep the table header and the active section on the same grid. */
+.view-tabs {display:block;min-width:0}
+.view-tabs [data-slot=tabs-content] {min-width:0}
+.view-tabs [data-slot=tabs-content]:focus-visible {outline:2px solid var(--brand-focus);outline-offset:-2px}
+.view-tabs [data-slot=tabs-list] {max-width:100%;height:auto;justify-content:start}
+.view-tabs [data-variant=line] {gap:clamp(12px,2vw,24px);padding:0;flex-wrap:wrap}
+.view-tabs [data-variant=line] [role=tab] {
+  flex:none;height:auto;min-height:44px;padding:10px 0;border:0;border-radius:0;
+  color:var(--muted);font-size:var(--label);font-weight:500;line-height:1.5
+}
+.view-tabs [data-variant=line] [role=tab]:is(:hover,[aria-selected=true]) {color:var(--brand)}
+.view-tabs [data-variant=line] [role=tab][aria-selected=true] {font-weight:600}
+.view-tabs [data-variant=line] [role=tab]::after {bottom:0;background:var(--brand)}
+.view-tabs [role=tab]:focus-visible {outline:2px solid var(--brand-focus);outline-offset:-2px;box-shadow:none}
+.view-tabs .lr-tabs {display:grid;grid-template-columns:1fr 1fr;gap:0;width:100%;border-bottom:1px solid var(--line)}
+.ct-sessions > [role=tabpanel] {margin-top:var(--space-4)}
+[data-slot=progress] {background:var(--subtle)}
+[data-slot=progress-indicator] {background:var(--progress-color,var(--solid))}
+[data-slot=slider]:not([data-disabled]) {cursor:pointer}
+[data-slot=slider-track] {background:var(--line)}
+[data-slot=input][type=file] {height:auto;max-width:100%;padding:6px;line-height:1.5;cursor:pointer}
+[data-slot=input][type=file]::file-selector-button {margin-right:10px;border-radius:var(--radius-sm);background:var(--subtle);padding:2px 10px;cursor:pointer}
+[data-slot=checkbox] {vertical-align:middle;cursor:pointer}
+[data-slot=checkbox]:enabled:hover {border-color:var(--brand)}
+[data-slot=skeleton] {background:var(--line)}
+[data-slot=alert].feedback-error {display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;color:var(--danger);background:var(--danger-soft)}
 [data-slot=command-input-wrapper] {height:46px}
 input[data-slot=command-input],input[data-slot=command-input]:focus {border:none;padding:0;background:transparent;box-shadow:none}
 [data-slot=command-item],[role=menuitemradio] {cursor:pointer;min-height:38px;overflow-wrap:anywhere}
@@ -30,7 +56,7 @@ input[data-slot=command-input],input[data-slot=command-input]:focus {border:none
 .filter-panel .extra-filters {display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .filter-panel .extra-filters label {display:grid;gap:5px;min-width:0}
 .filter-panel .extra-filters :is(select,label:nth-child(n+4)) {grid-column:1/-1}
-.filter-panel .extra-filters label:has([type=checkbox]) {display:flex;align-items:center}
+.filter-panel .extra-filters label:has([data-slot=checkbox]) {display:flex;align-items:center}
 .filter-panel .extra-filters input {width:auto}
 .catalog .filters .topic-filter {flex:1 1 115px;min-width:0;max-width:165px;height:41px;justify-content:space-between;font-size:13px;font-weight:400}
 .topic-filter span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
@@ -41,21 +67,11 @@ input[data-slot=command-input],input[data-slot=command-input]:focus {border:none
 /* Keep the search icon clear of the input utility padding. */
 .search input {padding-inline-start:40px}
 .search > svg {pointer-events:none}
-.theme-open {display:grid;place-items:center;height:38px;flex:none;border-radius:var(--radius)}
-.theme-switch .theme-track {
-  position:relative;display:flex;align-items:center;justify-content:space-between;
-  width:46px;height:26px;padding:0 5px;border-radius:20px;
-  color:var(--muted);background:var(--subtle);box-shadow:inset 0 0 0 1px var(--line)
-}
-.theme-track::before {
-  content:"";position:absolute;left:3px;width:20px;height:20px;border-radius:50%;
-  background:var(--panel);box-shadow:0 1px 3px #0002
-}
-.theme-switch[aria-checked=true] .theme-track::before {transform:translateX(20px)}
-.theme-switch .theme-track svg {position:relative;width:16px;height:16px}
-.theme-switch[aria-checked=false] .lucide-sun,.theme-switch[aria-checked=true] .lucide-moon {color:var(--brand)}
-.theme-switch:hover .theme-track {box-shadow:inset 0 0 0 1px var(--brand-border)}
-.solver-tool.theme-switch {justify-content:space-between}
+.theme-open[data-slot=switch] {width:46px;height:26px;padding:2px;flex:none;background:var(--subtle);border:1px solid var(--line)}
+.theme-open[data-slot=switch]:hover {border-color:var(--brand-border)}
+.theme-open [data-slot=switch-thumb] {display:grid;place-items:center;width:20px;height:20px;background:var(--panel);color:var(--brand);box-shadow:0 1px 3px #0002}
+.theme-open [data-slot=switch-thumb][data-state=checked] {translate:20px 0}
+.tools-row .identity {padding:0 3px;min-height:38px;gap:6px}
 @media(max-width:1350px) {
   .site-head .topnav {gap:12px}
   .site-head .topnav a {font-size:13px}
@@ -75,22 +91,19 @@ input[data-slot=command-input],input[data-slot=command-input]:focus {border:none
 @media(prefers-reduced-motion:reduce){[data-slot]{animation:none!important;transition:none!important}}
 .site-head .identity span:nth-child(2) {max-width:100px;overflow:hidden;text-overflow:ellipsis}
 .site-head .topnav {gap:clamp(12px,1.25vw,20px)}
-[data-slot=button][data-variant=outline] {border-color:var(--line)}
 [data-slot=input]:focus-visible,[data-slot=textarea]:focus-visible {border-color:var(--brand-focus)}
 .kt-modal {--sd-line:var(--line);margin:0;overscroll-behavior:contain;box-shadow:var(--shadow-modal);max-height:92dvh}
 .kt-modal.pc-picker {margin:0}
 [data-slot=alert-dialog-overlay] {z-index:200}
 [data-slot=alert-dialog-content] {z-index:201}
-@media(min-width:761px) {.solve-header .dropmenu .solver-tool {display:none}}
 .dark [data-slot=button][data-variant=link] {color:var(--brand)}
 
 @media (prefers-reduced-motion:no-preference) {
   :where(html,body,.app-header,.mobile-dock,.site-footer,.card,.panel,.pf-page,.catalog-browser,
-         a,button,input,select,textarea,tbody tr,.theme-track,.theme-track svg) {
+         a,button,input,select,textarea,tbody tr) {
     transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease
   }
-  .theme-track::before {transition:transform .2s cubic-bezier(.2,.75,.25,1),background-color .18s}
-  main > :where(section,article,form,div:not(.pending,.notice)), dialog[open],
+  main > :where(section,article,form,div:not(.pending,.notice)),
   :where([data-slot=dialog-content],[data-slot=alert-dialog-content])[data-state=open] {
     animation:kt-reveal .18s ease-out
   }

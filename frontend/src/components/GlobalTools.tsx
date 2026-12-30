@@ -1,3 +1,5 @@
+import { Switch } from './ui/switch'
+import { DropdownMenuCheckboxItem } from './ui/dropdown-menu'
 import { useEffect, useState } from 'react'
 import { Moon, Search, Sun, BookOpen, Trophy, UserRound, ArrowUpRight } from 'lucide-react'
 import { useTheme } from 'next-themes'
@@ -84,11 +86,10 @@ export function GlobalTools({pages}:{pages:Link[]}) {
 export function ThemeSwitch({inMenu=false}:{inMenu?:boolean}) {
   const {resolvedTheme,setTheme}=useTheme()
   const dark=resolvedTheme==='dark'
-  return <Button type="button" variant="embedded" size="embedded" role="switch" aria-checked={dark}
-    aria-label="Giao diện tối" title={dark?'Chuyển sang giao diện sáng':'Chuyển sang giao diện tối'}
-    className={inMenu?'solver-tool theme-switch':'theme-open theme-switch'}
-    onClick={()=>setTheme(dark?'light':'dark')}>
-    {inMenu&&'Giao diện tối'}
-    <span className="theme-track" aria-hidden="true"><Sun/><Moon/></span>
-  </Button>
+  const change=(checked:boolean)=>setTheme(checked?'dark':'light')
+  if(inMenu)return <DropdownMenuCheckboxItem checked={dark} onCheckedChange={change}>Giao diện tối</DropdownMenuCheckboxItem>
+  return <Switch className="theme-open" checked={dark} onCheckedChange={change}
+    aria-label="Giao diện tối" title={dark?'Chuyển sang giao diện sáng':'Chuyển sang giao diện tối'}>
+    {dark?<Moon size={14}/>:<Sun size={14}/>}
+  </Switch>
 }

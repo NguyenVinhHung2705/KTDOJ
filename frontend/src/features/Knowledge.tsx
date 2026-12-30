@@ -24,7 +24,7 @@ function PostContent({text}:{text:string}) {
   },[expanded])
   return <div className="knowledge-content">
     <p ref={paragraph} className={expanded?'':'excerpt'}>{text}</p>
-    {clipped&&<UiButton variant="embedded" size="embedded" className="link" aria-expanded={expanded}
+    {clipped&&<UiButton variant="link" size="fit" className="link" aria-expanded={expanded}
       onClick={()=>setExpanded(!expanded)}>{expanded?'Thu gọn':'Xem thêm'}</UiButton>}
   </div>
 }
@@ -103,7 +103,7 @@ export default function Knowledge({ user }: PageProps) {
       <h2>Chia sẻ tài liệu mới</h2>
       <label>Tiêu đề<UiInput name="title" required maxLength={200}/></label>
       <label>Nội dung<UiTextarea name="content" rows={6} maxLength={30000}/></label>
-      <label>Tệp đính kèm<input type="file" name="file" accept=".pdf,.txt,.md,.docx,.xlsx,.pptx,.zip"/></label>
+      <label>Tệp đính kèm<UiInput type="file" name="file" accept=".pdf,.txt,.md,.docx,.xlsx,.pptx,.zip"/></label>
       <small>PDF, TXT, MD, DOCX, XLSX, PPTX hoặc ZIP. Tối đa 8 MB mỗi bài.</small>
       <UiButton variant="default" size="default" className="btn primary" disabled={busy}>{busy?'Đang đăng…':'Đăng chia sẻ'}</UiButton>
     </form>}

@@ -30,7 +30,7 @@ export default function Tools({parts,user,requireLogin}:PageProps){
   if(!d)return <Pending error={error} retry={reload} label={status?'Đang kiểm tra máy chấm…':'Đang tải đề xuất…'}/>
   const feedback=<>{err&&<div role="alert" className="error">{err}</div>}{notice&&<div role="status" className="notice success">{notice}</div>}</>
   if(status)return <div className="stack judge-status">
-    <div className="page-head"><h1 className="row"><Server/>Máy chấm</h1><span className={'badge '+(d.online?'level0':'level2')}>{d.online?'Đang hoạt động':'Tạm ngừng'}</span></div>
+    <div className="page-head"><h1 className="row"><Server/>Máy chấm</h1><UiBadge variant="ghost" className={'badge '+(d.online?'level0':'level2')}>{d.online?'Đang hoạt động':'Tạm ngừng'}</UiBadge></div>
     <div className="metrics"><div>Máy trực tuyến<strong>{d.workers??'—'}</strong></div><div>Đang chờ<strong>{d.queued}</strong></div><div>Đang xử lý<strong>{d.busy}</strong></div></div>
     <section className="card stack"><h2 className="row"><Cpu size={20}/>Môi trường hỗ trợ</h2>
       <small>Kết nối gần nhất · {d.seen?dateTime(d.seen):'—'}{d.capacity&&' · Tối đa '+d.capacity+' lượt chờ và đang chấm'}</small>

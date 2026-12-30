@@ -47,7 +47,7 @@ type EditorProps = { user: User; refresh: () => void; showLabel?: boolean }
 export function AvatarEditor({ user, refresh, showLabel }: EditorProps) {
   const [open, setOpen] = useState(false)
   return <>
-    <UiButton variant="embedded" size="embedded" type="button" className="avatar-edit" title="Đổi ảnh đại diện" aria-label="Đổi ảnh đại diện"
+    <UiButton variant="ghost" size="fit" type="button" className="avatar-edit" title="Đổi ảnh đại diện" aria-label="Đổi ảnh đại diện"
       aria-haspopup="dialog" onClick={() => setOpen(true)}>
       <span className="avatar-trigger">
         <Avatar name={user.username} url={user.avatar_url}/>

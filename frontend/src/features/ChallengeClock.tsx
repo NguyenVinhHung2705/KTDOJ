@@ -1,6 +1,7 @@
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {Button as UiButton} from '@/components/ui/button'
 import {Input as UiInput} from '@/components/ui/input'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { AlarmClock, ChevronDown, Pause, Play, RotateCcw, Timer, X } from 'lucide-react'
 import './ChallengeClock.css'
 
@@ -34,8 +35,6 @@ export default function ChallengeClock({scope}:{scope:string}){
   const [open,show]=useState(false)
   const [mode,choose]=useState<Mode>(clock.mode)
   const [fields,edit]=useState(()=>parts(clock.duration))
-  const box=useRef<HTMLDivElement>(null)
-  const toggle=useRef<HTMLButtonElement>(null)
   const elapsed=elapsedAt(clock,now)
   const countdown=clock.mode==='timer'
   const done=countdown && elapsed>=clock.duration*1000
@@ -67,24 +66,9 @@ export default function ChallengeClock({scope}:{scope:string}){
     document.addEventListener('visibilitychange',update)
     return ()=>{clearInterval(interval);document.removeEventListener('visibilitychange',update)}
   },[running])
-  useEffect(()=>{
-    if(!open)return
-    function close(e:Event){if(!box.current?.contains(e.target as Node))show(false)}
-    function escape(e:KeyboardEvent){
-      if(e.key==='Escape'){e.preventDefault();show(false);toggle.current?.focus()}
-    }
-    document.addEventListener('pointerdown',close)
-    document.addEventListener('focusin',close)
-    document.addEventListener('keydown',escape)
-    return ()=>{
-      document.removeEventListener('pointerdown',close)
-      document.removeEventListener('focusin',close)
-      document.removeEventListener('keydown',escape)
-    }
-  },[open])
-  function toggleMenu(){
-    if(!open){choose(clock.mode);edit(parts(clock.duration))}
-    show(!open)
+  function toggleMenu(next:boolean){
+    if(next){choose(clock.mode);edit(parts(clock.duration))}
+    show(next)
   }
   function pause(){
     save({...clock,elapsed:elapsedAt(clock,Date.now()),started:null})
@@ -99,47 +83,51 @@ export default function ChallengeClock({scope}:{scope:string}){
     if(same&&running)pause()
     else save({mode,duration:mode==='timer'?duration:clock.duration,elapsed:same?clock.elapsed:0,started:Date.now()})
     show(false)
-    toggle.current?.focus()
   }
   const action=same&&active?(running?'Tạm dừng':'Tiếp tục'):mode==='timer'?'Bắt đầu đếm ngược':'Bắt đầu bấm giờ'
   const Icon=countdown?AlarmClock:Timer
-  return <div className={'sd-clock'+(done?' is-done':running?' is-running':'')} ref={box}>
+  return <div className={'sd-clock'+(done?' is-done':running?' is-running':'')}>
     <div className="sc-strip">
-      {active&&!done&&<UiButton variant="embedded" size="embedded" type="button" aria-label={running?'Tạm dừng đồng hồ':'Tiếp tục đồng hồ'}
+      {active&&!done&&<UiButton variant="ghost" size="fit" type="button" aria-label={running?'Tạm dừng đồng hồ':'Tiếp tục đồng hồ'}
         onClick={()=>running?pause():save({...clock,started:Date.now()})}>{running?<Pause size={14}/>:<Play size={14}/>}</UiButton>}
-      <UiButton variant="embedded" size="embedded" className="sc-toggle" ref={toggle} aria-label="Đồng hồ cá nhân" title="Đồng hồ cá nhân"
-        aria-expanded={open} aria-haspopup="dialog" onClick={toggleMenu}>
-        <Icon size={17}/><time role="timer" aria-label={countdown?'Đếm ngược':'Bấm giờ'}>{display}</time><ChevronDown size={13}/>
-      </UiButton>
-      {active&&<UiButton variant="embedded" size="embedded" aria-label="Đặt lại đồng hồ" title="Đặt lại" onClick={reset}><RotateCcw size={14}/></UiButton>}
+      <Popover open={open} onOpenChange={toggleMenu}>
+        <PopoverTrigger asChild>
+          <UiButton variant="ghost" size="fit" className="sc-toggle" aria-label="Đồng hồ cá nhân" title="Đồng hồ cá nhân">
+            <Icon size={17}/><time role="timer" aria-label={countdown?'Đếm ngược':'Bấm giờ'}>{display}</time><ChevronDown size={13}/>
+          </UiButton>
+        </PopoverTrigger>
+        <PopoverContent asChild align="end" collisionPadding={10} sideOffset={9}>
+          <form className="sc-menu" aria-label="Chọn chế độ đồng hồ" onSubmit={start}>
+            {done&&<small role="status">Hết giờ thử thách</small>}
+            <div className="sc-modes">
+              <UiButton variant="option" size="fit" type="button" aria-pressed={mode==='stopwatch'} onClick={()=>choose('stopwatch')}><Timer/>Stopwatch</UiButton>
+              <UiButton variant="option" size="fit" type="button" aria-pressed={mode==='timer'} onClick={()=>choose('timer')}><AlarmClock/>Timer</UiButton>
+            </div>
+            {mode==='timer'&&<>
+              <div className="sc-duration">
+                {['Giờ','Phút','Giây'].map((label,i)=><label key={label}>{label}
+                  <UiInput type="text" inputMode="numeric" maxLength={2} value={fields[i]} onFocus={e=>e.target.select()}
+                    onChange={e=>{const value=e.target.value;if(/^\d{0,2}$/.test(value))edit(fields.map((s,k)=>k===i?value:s))}}
+                    onBlur={()=>edit(fields.map((s,k)=>k===i?pad(Number(s)):s))}/>
+                </label>)}
+              </div>
+              <div className="sc-presets">{[5,15,25,45].map(m=><UiButton variant="option" size="fit" type="button" key={m}
+                aria-pressed={duration===m*60} onClick={()=>edit(parts(m*60))}>{m} phút</UiButton>)}</div>
+              {!valid&&<small role="alert">Nhập từ 00:00:01 đến 99:59:59. Phút và giây tối đa là 59.</small>}
+            </>}
+            {active&&!done&&!same&&<small>Bắt đầu mới sẽ thay thế lượt đang tính.</small>}
+            <UiButton className="sc-start" type="submit" disabled={mode==='timer'&&!valid}>
+              {same&&running?<Pause size={15}/>:<Play size={15}/>}{action}
+            </UiButton>
+            {active&&<UiButton variant="ghost" size="fit" type="button" className="sc-reset" onClick={reset}><RotateCcw size={14}/>Đặt lại</UiButton>}
+          </form>
+        </PopoverContent>
+      </Popover>
+      {active&&<UiButton variant="ghost" size="fit" aria-label="Đặt lại đồng hồ" title="Đặt lại" onClick={reset}><RotateCcw size={14}/></UiButton>}
     </div>
-    {open&&<form className="sc-menu" role="dialog" aria-label="Chọn chế độ đồng hồ" onSubmit={start}>
-      {done&&<small role="status">Hết giờ thử thách</small>}
-      <div className="sc-modes">
-        <UiButton variant="embedded" size="embedded" type="button" aria-pressed={mode==='stopwatch'} onClick={()=>choose('stopwatch')}><Timer/>Stopwatch</UiButton>
-        <UiButton variant="embedded" size="embedded" type="button" aria-pressed={mode==='timer'} onClick={()=>choose('timer')}><AlarmClock/>Timer</UiButton>
-      </div>
-      {mode==='timer'&&<>
-        <div className="sc-duration">
-          {['Giờ','Phút','Giây'].map((label,i)=><label key={label}>{label}
-            <UiInput type="text" inputMode="numeric" maxLength={2} value={fields[i]} onFocus={e=>e.target.select()}
-              onChange={e=>{const value=e.target.value;if(/^\d{0,2}$/.test(value))edit(fields.map((s,k)=>k===i?value:s))}}
-              onBlur={()=>edit(fields.map((s,k)=>k===i?pad(Number(s)):s))}/>
-          </label>)}
-        </div>
-        <div className="sc-presets">{[5,15,25,45].map(m=><UiButton variant="embedded" size="embedded" type="button" key={m}
-          aria-pressed={duration===m*60} onClick={()=>edit(parts(m*60))}>{m} phút</UiButton>)}</div>
-        {!valid&&<small role="alert">Nhập từ 00:00:01 đến 99:59:59. Phút và giây tối đa là 59.</small>}
-      </>}
-      {active&&!done&&!same&&<small>Bắt đầu mới sẽ thay thế lượt đang tính.</small>}
-      <UiButton variant="embedded" size="embedded" className="sc-start" type="submit" disabled={mode==='timer'&&!valid}>
-        {same&&running?<Pause size={15}/>:<Play size={15}/>}{action}
-      </UiButton>
-      {active&&<UiButton variant="embedded" size="embedded" type="button" className="sc-reset" onClick={reset}><RotateCcw size={14}/>Đặt lại</UiButton>}
-    </form>}
     {done&&!open&&<div role="status" className="sc-notice">
       <AlarmClock size={18}/>Hết giờ thử thách
-      <UiButton variant="embedded" size="embedded" aria-label="Đóng thông báo hết giờ" onClick={reset}><X size={16}/></UiButton>
+      <UiButton variant="ghost" size="fit" aria-label="Đóng thông báo hết giờ" onClick={reset}><X size={16}/></UiButton>
     </div>}
   </div>
 }

@@ -1,3 +1,4 @@
+import { Slider } from '@/components/ui/slider'
 import {Button as UiButton} from '@/components/ui/button'
 import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
 import { useEffect, useRef, useState } from 'react'
@@ -74,8 +75,9 @@ export function Controls({ player: p }: { player: Player }) {
   return <div className="vz-controls">
     <div className="vz-progress">
       <strong>Bước {p.at + 1} / {p.last + 1}</strong>
-      <input aria-label="Chọn bước" type="range" min={0} max={p.last} value={p.at}
-        disabled={!p.last} onChange={e => p.seek(Number(e.target.value))} />
+      <Slider aria-label="Chọn bước" min={0} max={p.last||1} value={[p.at]}
+        aria-valuetext={'Bước '+(p.at+1)+' / '+(p.last+1)}
+        disabled={!p.last} onValueChange={([step])=>p.seek(step)}/>
     </div>
     <div className="vz-tools">
       <UiButton variant="outline" size="default" className="btn vz-icon" title="Về đầu" aria-label="Về đầu" onClick={() => p.seek(0)}><SkipBack /></UiButton>
@@ -113,7 +115,7 @@ export function Source({ code, player: p, lines }: { code: string; player: Playe
       {code.split('\n').map((part, i) => {
         const line = i + 1
         const marked = p.stops.includes(line)
-        return <UiButton variant="embedded" size="embedded" type="button" key={line} aria-pressed={marked}
+        return <UiButton variant="option" size="fit" type="button" key={line} aria-pressed={marked}
           aria-current={p.current.line === line ? 'step' : undefined}
           title={marked ? 'Bỏ điểm dừng' : 'Đặt điểm dừng'}
           onClick={() => p.mark(line, !lines || lines.includes(line))}>

@@ -21,7 +21,17 @@ try {
   await second.goto(origin+'/#/submissions')
   await second.locator('html.dark').waitFor({state:'attached'})
   const theme=page.getByRole('switch',{name:'Giao diện tối'})
-  assert.equal(await theme.isChecked(),true)
+  const checkThumb=async dark=>{
+    assert.equal(await theme.isChecked(),dark)
+    assert.ok(await theme.evaluate(async el=>{
+      await Promise.all(el.getAnimations({subtree:true}).map(animation=>animation.finished))
+      const track=el.getBoundingClientRect()
+      const thumb=el.querySelector('[data-slot=switch-thumb]').getBoundingClientRect()
+      const left=thumb.left-track.left, right=track.right-thumb.right
+      return left>=0&&right>=0&&(el.ariaChecked==='true'?right<left:left<right)
+    }),'Theme switch thumb must stay inside the track on the selected side')
+  }
+  await checkThumb(true)
   await theme.click()
   assert.equal(await page.getByRole('menuitemradio').count(),0)
   await page.locator('html.light').waitFor({state:'attached'})
@@ -30,7 +40,7 @@ try {
   await page.emulateMedia({colorScheme:'dark'})
   await page.reload()
   await page.locator('html.light .catalog').waitFor()
-  assert.equal(await theme.isChecked(),false)
+  await checkThumb(false)
   await theme.press('Space')
   await page.locator('html.dark').waitFor({state:'attached'})
   await page.getByLabel('Tìm bài tập').focus()
@@ -58,7 +68,7 @@ try {
   await page.waitForURL('**/#/problem/aplusb')
   await page.setViewportSize({width:320,height:740})
   await page.getByRole('button',{name:'Danh mục'}).click()
-  await theme.click()
+  await page.getByRole('menuitemcheckbox',{name:'Giao diện tối'}).click()
   await page.locator('html.light').waitFor({state:'attached'})
   await page.goto(origin+'/#/problems')
   await page.getByRole('button',{name:'Tìm nhanh'}).click()

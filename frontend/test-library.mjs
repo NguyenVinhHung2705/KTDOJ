@@ -74,7 +74,7 @@ try{
   await loc('.lib-details a').waitFor()
   await loc('.lib-head button:nth-child(3)').click()
   const current=()=>loc('.lib-code [aria-current=step] small').innerText()
-  const position=()=>loc('.lib-main input[type=range]').inputValue()
+  const position=()=>loc('.lib-main [role=slider]').getAttribute('aria-valuenow')
   const line=await current()
   await loc('.lib-code [aria-current=step]').click()
   await loc('.lib-code .vz-switch button:last-child').click()

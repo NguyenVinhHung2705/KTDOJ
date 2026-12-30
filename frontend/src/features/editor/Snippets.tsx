@@ -120,8 +120,8 @@ export function SnippetDialog({close,language,snippets,spaces,suggest}:Props) {
     <p>Gõ từ khóa trong editor{suggest?'':', nhấn Ctrl + Space'} rồi nhấn <b>Enter</b> để chèn toàn bộ nội dung.</p>
     <div className="sn-layout">
       <nav aria-label="Danh sách snippet">
-        <UiButton variant="embedded" size="embedded" aria-pressed={!original} onClick={()=>choose(null)}><Plus size={15}/>Tạo mới</UiButton>
-        {list.map(item=><UiButton variant="embedded" size="embedded" key={item.trigger} title={item.trigger} aria-pressed={original?.trigger===item.trigger}
+        <UiButton variant="option" size="fit" aria-pressed={!original} onClick={()=>choose(null)}><Plus size={15}/>Tạo mới</UiButton>
+        {list.map(item=><UiButton variant="option" size="fit" key={item.trigger} title={item.trigger} aria-pressed={original?.trigger===item.trigger}
           onClick={()=>choose(item)}><Braces size={14}/><code>{item.trigger}</code></UiButton>)}
       </nav>
       <form onSubmit={submit}>

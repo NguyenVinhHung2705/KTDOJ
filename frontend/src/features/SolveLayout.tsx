@@ -1,3 +1,4 @@
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {Modal} from '@/components/Modal'
 import {Button as UiButton} from '@/components/ui/button'
 import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
@@ -201,47 +202,41 @@ export default function SolveLayout({ref, storageKey, clockScope, title, actions
   const bar = (group:Tab[], index:number) => {
     const active = small ? current : selected[index]
     const label = small ? 'Giải bài' : names[shape][index]
-    return <div key={index} className="sd-bar" style={{gridArea:single?'a':area[index]}}
-      onDragOver={e=>{if(moving){e.preventDefault();highlight(active)}}}
-      onDrop={e=>{if(moving){e.preventDefault();transfer(moving,active)}}}>
-      <div role="tablist" aria-label={label}>
-        {group.map((id,i)=>{
-          const [name,Icon]=tabs[id]
-          return <UiButton variant="embedded" size="embedded" key={id} id={'sd-tab-'+id} role="tab" aria-selected={id===active}
-            aria-controls={'sd-panel-'+id} tabIndex={id===active?0:-1} draggable={!single}
-            className={target===id && moving!==id?'sd-drop':''}
-            title={single?name:name+' · Kéo để chuyển tab'}
-            onDragStart={e=>{
-              if(single){e.preventDefault();return}
-              e.dataTransfer.effectAllowed='move'
-              e.dataTransfer.setData('application/x-ktdoj-tab',id)
-              drag(id)
-            }}
-            onDragOver={e=>{if(moving){e.stopPropagation();e.preventDefault();highlight(id)}}}
-            onDrop={e=>{if(moving){e.stopPropagation();e.preventDefault();transfer(moving,id)}}}
-            onDragEnd={()=>{drag(null);highlight(null)}}
-            onClick={()=>open(id)}
-            onKeyDown={e=>{
-              const next = e.key==='Home'?0:e.key==='End'?group.length-1:e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:null
-              if(next===null)return
-              e.preventDefault()
-              const dest=group[(next+group.length)%group.length]
-              open(dest)
-              document.getElementById('sd-tab-'+dest)?.focus({preventScroll:true})
-            }}><Icon size={16}/>{name}</UiButton>
-        })}
+    return <Tabs key={index} asChild value={active} onValueChange={id=>open(id as Tab)}>
+      <div className="sd-bar" style={{gridArea:single?'a':area[index]}}
+        onDragOver={e=>{if(moving){e.preventDefault();highlight(active)}}}
+        onDrop={e=>{if(moving){e.preventDefault();transfer(moving,active)}}}>
+        <TabsList variant="line" aria-label={label}>
+          {group.map(id=>{
+            const [name,Icon]=tabs[id]
+            return <TabsTrigger key={id} value={id} id={'sd-tab-'+id}
+              aria-controls={'sd-panel-'+id} draggable={!single}
+              className={target===id && moving!==id?'sd-drop':''}
+              title={single?name:name+' · Kéo để chuyển tab'}
+              onDragStart={e=>{
+                if(single){e.preventDefault();return}
+                e.dataTransfer.effectAllowed='move'
+                e.dataTransfer.setData('application/x-ktdoj-tab',id)
+                drag(id)
+              }}
+              onDragOver={e=>{if(moving){e.stopPropagation();e.preventDefault();highlight(id)}}}
+              onDrop={e=>{if(moving){e.stopPropagation();e.preventDefault();transfer(moving,id)}}}
+              onDragEnd={()=>{drag(null);highlight(null)}}
+            ><Icon size={16}/>{name}</TabsTrigger>
+          })}
+        </TabsList>
+        <div className="sd-tools">
+          {group.length>1 && <label title="Chuyển tab" className="icon"><ChevronDown size={16}/>
+            <UiNativeSelect inline value={active} aria-label={'Chuyển tab · '+label} onChange={e=>open(e.target.value as Tab)}>
+              {group.map(id=><option key={id} value={id}>{tabs[id][0]}</option>)}
+            </UiNativeSelect></label>}
+          {!small && <UiButton variant="ghost" size="icon" className="icon" aria-label={zoom===null?'Phóng to '+label:'Khôi phục các khung'}
+            title={zoom===null?'Phóng to khung':'Khôi phục (Esc)'}
+            onClick={()=>{focusTab(active);expand(zoom===null?index:null)}}>
+            {zoom===null?<Maximize2 size={15}/>:<Minimize2 size={15}/>}</UiButton>}
+        </div>
       </div>
-      <div className="sd-tools">
-        {group.length>1 && <label title="Chuyển tab" className="icon"><ChevronDown size={16}/>
-          <UiNativeSelect inline value={active} aria-label={'Chuyển tab · '+label} onChange={e=>open(e.target.value as Tab)}>
-            {group.map(id=><option key={id} value={id}>{tabs[id][0]}</option>)}
-          </UiNativeSelect></label>}
-        {!small && <UiButton variant="ghost" size="icon" className="icon" aria-label={zoom===null?'Phóng to '+label:'Khôi phục các khung'}
-          title={zoom===null?'Phóng to khung':'Khôi phục (Esc)'}
-          onClick={()=>{focusTab(active);expand(zoom===null?index:null)}}>
-          {zoom===null?<Maximize2 size={15}/>:<Minimize2 size={15}/>}</UiButton>}
-      </div>
-    </div>
+    </Tabs>
   }
   const host=document.getElementById('solve-controls')
   const toolbar=<div className="sd-toolbar">
@@ -293,7 +288,7 @@ export default function SolveLayout({ref, storageKey, clockScope, title, actions
         <UiButton variant="ghost" size="icon" className="icon" aria-label="Đóng" onClick={()=>openConfig(false)}><X size={18}/></UiButton></div>
       {small && <p>Màn hình hẹp dùng một khung. Các tùy chỉnh bên dưới áp dụng khi trở về màn hình rộng.</p>}
       <div className="sd-presets">{(Object.keys(shapes) as Shape[]).map(key=>
-        <UiButton variant="embedded" size="embedded" key={key} aria-pressed={shape===key} onClick={()=>reset(key)}>
+        <UiButton variant="option" size="fit" key={key} aria-pressed={shape===key} onClick={()=>reset(key)}>
           <span className={'sd-map sd-'+key}><i/><i/><i/></span>{shapes[key]}</UiButton>)}</div>
       <p>Chọn mẫu sẽ đặt lại thứ tự và kích thước. Kéo tab sang khung khác hoặc chọn vị trí bên dưới. Tab cuối của khung sẽ đổi chỗ với tab đích.</p>
       <div className="sd-choices">

@@ -1,3 +1,5 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Progress } from '@/components/ui/progress'
 import {Button as UiButton} from '@/components/ui/button'
 import {Input as UiInput} from '@/components/ui/input'
 import { Pending } from '../Feedback'
@@ -28,7 +30,7 @@ function Directory({items,entry}:{items:Entry[];entry:Entry}){
     if(a&&a.offsetParent)a.parentElement!.parentElement!.scrollTop=a.offsetTop-80
   },[entry,expanded])
   return <aside className="lib-nav">
-    <UiButton variant="embedded" size="embedded" className="lib-toggle" aria-controls="algorithm-directory" aria-expanded={expanded} onClick={()=>show(!expanded)}><ListFilter size={17}/> Danh mục thuật toán ({items.length}) <ChevronDown size={16}/></UiButton>
+    <UiButton variant="ghost" size="fit" className="lib-toggle" aria-controls="algorithm-directory" aria-expanded={expanded} onClick={()=>show(!expanded)}><ListFilter size={17}/> Danh mục thuật toán ({items.length}) <ChevronDown size={16}/></UiButton>
     <div className="lib-menu" id="algorithm-directory" data-open={expanded}>
       <label><Search size={16}/><UiInput type="search" placeholder="Tìm thuật toán…" aria-label="Tìm thuật toán" value={term} onChange={e=>search(e.target.value)}/></label>
       <nav aria-label="Thuật toán">
@@ -87,7 +89,7 @@ function Cost({run}:{run:Run}){
     <div className="row"><b>Thời gian {run.time}</b><b>Bộ nhớ {run.space}</b></div>
     <Growth cost={run.time}/>
     <p>Số lần thực hiện từng thao tác được đánh dấu trên dữ liệu hiện tại</p>
-    {[...operations].map(([name,n])=><div className="lib-count" key={name}><span>{name}</span><progress max={max} value={n}/><b>{n}</b></div>)}
+    {[...operations].map(([name,n])=><div className="lib-count" key={name}><span>{name}</span><Progress aria-label={name} max={max} value={n}/><b>{n}</b></div>)}
   </div>
 }
 
@@ -104,7 +106,7 @@ function Workbench({run,id,playing,lang,setLang}:{run:Run;id:number;playing:bool
   useEffect(()=>{
     function keyboard(e:KeyboardEvent){
       if(!playing||e.altKey||e.ctrlKey||e.metaKey||e.target instanceof HTMLElement&&
-        (e.target.isContentEditable||e.target.closest('input,button,select,textarea,summary,a,[role=separator],dialog')))return
+        (e.target.isContentEditable||e.target.closest('input,button,select,textarea,summary,a,[role=separator],[role=slider],[role=dialog],[role=menu]')))return
       if(e.code==='Space')toggle()
       else if(e.key==='ArrowRight')seek(at+1)
       else if(e.key==='ArrowLeft')seek(at-1)
@@ -125,35 +127,39 @@ function Workbench({run,id,playing,lang,setLang}:{run:Run;id:number;playing:bool
   }
   function setWidth(n:number){resize(Math.round(Math.max(35,Math.min(65,n))))}
   return <>
-    <div className="lib-mobile tabs">
-      <UiButton variant="embedded" size="embedded" className={!source?'active':''} onClick={()=>showSource(false)}>Mô phỏng</UiButton>
-      <UiButton variant="embedded" size="embedded" className={source?'active':''} onClick={()=>showSource(true)}>Mã nguồn</UiButton>
-    </div>
-    <div className="lib-split" ref={split} data-code={source} style={{'--split':ratio+'%'} as CSSProperties}>
-      <section className="lib-stage">
-        <h3 className="lib-stage-title">Mô phỏng</h3>
-        <Diagram id={id} input={run.input} frame={current} prev={run.events[at-1]}/>
-        <div className="vz-event" aria-live="polite">{current.label}</div>
-        <h3>{current.done?'Biến':'Biến trước lệnh'}</h3>
-        <div className="lib-vars">{Object.entries(current.vars).map(([name,value])=>
-          <code key={name} data-changed={at>0&&JSON.stringify(value)!==JSON.stringify(run.events[at-1].vars[name])}>
-            <b>{name}</b> = {JSON.stringify(value)}</code>)}</div>
-        {(current.output||current.done)&&<div className="lib-output">Kết quả<pre>{current.output||'∅'}</pre></div>}
-      </section>
-      <div role="separator" className="lib-grip" tabIndex={0} aria-orientation="vertical" aria-label="Độ rộng vùng mô phỏng"
-        aria-valuenow={ratio} aria-valuemin={35} aria-valuemax={65}
-        onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
-        onPointerMove={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return
-          const box=split.current!.getBoundingClientRect();setWidth((e.clientX-box.left)*100/box.width)}}
-        onDoubleClick={()=>resize(54)} onKeyDown={e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){
-          e.preventDefault();setWidth(ratio+(e.key==='ArrowLeft'?-2:2))}}}/>
-      <section className="lib-code">
-        <div className="row between"><div className="vz-switch">{(['cpp','py'] as const).map(l=>
-          <UiButton variant="embedded" size="embedded" key={l} aria-pressed={lang===l} onClick={()=>{setLang(l);player.setNotice('');copyStatus('')}}>{l==='cpp'?'C++17':'Python'}</UiButton>)}</div>
-          <UiButton variant="link" size="default" className="link" onClick={copy}>{copied==='Đã chép'?<Check size={16}/>:<Copy size={16}/>} {copied||'Sao chép'}</UiButton></div>
-        <Source player={player} code={run[lang]} lines={[...mapping.values()]}/>
-      </section>
-    </div>
+    <Tabs className="view-tabs" value={source?'code':'demo'} onValueChange={value=>showSource(value==='code')}>
+      <TabsList variant="line" className="lib-mobile" aria-label="Nội dung mô phỏng">
+        <TabsTrigger value="demo">Mô phỏng</TabsTrigger>
+        <TabsTrigger value="code">Mã nguồn</TabsTrigger>
+      </TabsList>
+      <TabsContent value={source?'code':'demo'} asChild>
+        <div className="lib-split" ref={split} data-code={source} style={{'--split':ratio+'%'} as CSSProperties}>
+          <section className="lib-stage">
+            <h3 className="lib-stage-title">Mô phỏng</h3>
+            <Diagram id={id} input={run.input} frame={current} prev={run.events[at-1]}/>
+            <div className="vz-event" aria-live="polite">{current.label}</div>
+            <h3>{current.done?'Biến':'Biến trước lệnh'}</h3>
+            <div className="lib-vars">{Object.entries(current.vars).map(([name,value])=>
+              <code key={name} data-changed={at>0&&JSON.stringify(value)!==JSON.stringify(run.events[at-1].vars[name])}>
+                <b>{name}</b> = {JSON.stringify(value)}</code>)}</div>
+            {(current.output||current.done)&&<div className="lib-output">Kết quả<pre>{current.output||'∅'}</pre></div>}
+          </section>
+          <div role="separator" className="lib-grip" tabIndex={0} aria-orientation="vertical" aria-label="Độ rộng vùng mô phỏng"
+            aria-valuenow={ratio} aria-valuemin={35} aria-valuemax={65}
+            onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
+            onPointerMove={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return
+              const box=split.current!.getBoundingClientRect();setWidth((e.clientX-box.left)*100/box.width)}}
+            onDoubleClick={()=>resize(54)} onKeyDown={e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){
+              e.preventDefault();setWidth(ratio+(e.key==='ArrowLeft'?-2:2))}}}/>
+          <section className="lib-code">
+            <div className="row between"><div className="vz-switch">{(['cpp','py'] as const).map(l=>
+              <UiButton variant="option" size="fit" key={l} aria-pressed={lang===l} onClick={()=>{setLang(l);player.setNotice('');copyStatus('')}}>{l==='cpp'?'C++17':'Python'}</UiButton>)}</div>
+              <UiButton variant="link" size="default" className="link" onClick={copy}>{copied==='Đã chép'?<Check size={16}/>:<Copy size={16}/>} {copied||'Sao chép'}</UiButton></div>
+            <Source player={player} code={run[lang]} lines={[...mapping.values()]}/>
+          </section>
+        </div>
+      </TabsContent>
+    </Tabs>
     <Controls player={player}/>
     <details className="lib-key"><summary>Phím tắt</summary>Space để phát hoặc dừng · ← → để lùi hoặc tiến</details>
   </>
@@ -191,7 +197,7 @@ function Lesson({entry}:{entry:Entry}){
   return <div className="lib-main">
     <div className="lib-head"><div><small>{entry.group}</small><h2>{entry.title} <span>{entry.en}</span></h2></div>
       <div className="row">{['Giới thiệu','Độ phức tạp','Luyện tập'].map(name=>
-        <UiButton variant="embedded" size="embedded" key={name} aria-expanded={section===name} onClick={()=>choose(name===section?'':name)}>{name}</UiButton>)}</div>
+        <UiButton variant="ghost" size="fit" key={name} aria-expanded={section===name} onClick={()=>choose(name===section?'':name)}>{name}</UiButton>)}</div>
     </div>
     {run&&section&&<div className="lib-details">{section==='Giới thiệu'?<>
       <p>{run.intro}</p><p><b>Đầu vào </b>{run.rule}</p><p><b>Ví dụ hiện tại </b>{run.input.join(' ')} → {run.result||'∅'}</p>
@@ -205,7 +211,7 @@ function Lesson({entry}:{entry:Entry}){
         <UiButton variant="outline" size="default" type="button" disabled={busy} className="btn" onClick={()=>load('sample')} title="Dữ liệu mẫu" aria-label="Dữ liệu mẫu"><RotateCcw size={16}/></UiButton>
       </div>
     </form>}
-    {error&&<div role="alert" className="error">{error} {!run&&<UiButton variant="embedded" size="embedded" onClick={()=>load('sample')}>Thử lại</UiButton>}</div>}
+    {error&&<div role="alert" className="error">{error} {!run&&<UiButton variant="link" size="fit" onClick={()=>load('sample')}>Thử lại</UiButton>}</div>}
     {busy&&<div role="status" className="notice">Đang tạo mô phỏng…</div>}
     {dirty&&<div className="notice">Chưa áp dụng thay đổi. Mô phỏng bên dưới vẫn dùng dữ liệu trước.</div>}
     {run&&<Workbench lang={lang} setLang={setLang} key={version} run={run} id={entry.id} playing={!busy&&!dirty}/>}

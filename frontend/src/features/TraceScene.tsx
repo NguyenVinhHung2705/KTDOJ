@@ -22,7 +22,7 @@ function History({data,at,variable,jump}:{data:Trace;at:number;variable:Scalar;j
       <polyline stroke="var(--tv-blue)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" fill="none"
         points={points.map((p,i)=>[5+490*i/Math.max(1,points.length-1),hi===lo?30:54-48*(p.value-lo)/(hi-lo)].join(',')).join(' ')}/>
     </svg>
-    <div className="tv-trail">{changes.map(p=><UiButton variant="embedded" size="embedded" key={p.i} onClick={()=>jump(p.i)}>Bước {p.i+1} · {p.value}</UiButton>)}</div>
+    <div className="tv-trail">{changes.map(p=><UiButton variant="ghost" size="fit" key={p.i} onClick={()=>jump(p.i)}>Bước {p.i+1} · {p.value}</UiButton>)}</div>
   </div>
 }
 
@@ -91,7 +91,7 @@ export default function TraceScene({data,player:p,binding,bind,teaching}:Props){
   return <section className="tv-scene">
     <div className="tv-flex tv-title">
       <h3>{teaching?'Trình chiếu':'Mô phỏng'} <small>· Dòng {e.line}</small></h3>
-      <UiButton variant="embedded" size="embedded" className="tv-link" aria-expanded={settings} onClick={()=>{pause();open(!settings)}}>
+      <UiButton variant="link" size="fit" className="tv-link" aria-expanded={settings} onClick={()=>{pause();open(!settings)}}>
         {settings?<X/>:<SlidersHorizontal/>}{settings?'Đóng':modes[binding.view]}</UiButton>
     </div>
     {settings&&<div className="tv-fields">
@@ -110,11 +110,11 @@ export default function TraceScene({data,player:p,binding,bind,teaching}:Props){
         <option value="">Tự động</option>
         {arrays.map(a=><option key={a.id} value={a.id}>{a.name} · #{a.id}</option>)}
       </UiNativeSelect></label>}
-      <UiButton variant="embedded" size="embedded" className="tv-link" onClick={()=>set({view:'auto',ref:'',cursor:'',mark:''})}>Đặt lại</UiButton>
+      <UiButton variant="link" size="fit" className="tv-link" onClick={()=>set({view:'auto',ref:'',cursor:'',mark:''})}>Đặt lại</UiButton>
     </div>}
     <div className="tv-visual" data-network={net||mode==='tiles'} data-grid={mode==='tiles'}>
       {scope.length>0&&<div className="tv-vars">
-        {scope.map(s=><UiButton variant="embedded" size="embedded" key={s.key} aria-pressed={s.key===watch} title={'Theo dõi '+s.name+' · khung '+s.frame}
+        {scope.map(s=><UiButton variant="option" size="fit" key={s.key} aria-pressed={s.key===watch} title={'Theo dõi '+s.name+' · khung '+s.frame}
           disabled={typeof s.value!=='number'} data-changed={s.prior!==s.value}
           onClick={()=>{pause();setWatch(watch===s.key?'':s.key)}}>
           <span>{s.name}</span>
@@ -123,7 +123,7 @@ export default function TraceScene({data,player:p,binding,bind,teaching}:Props){
       </div>}
       {selected&&<History data={data} at={p.at} variable={selected} jump={p.seek}/>}
       {gcd&&binding.view==='auto'&&<>
-        <UiButton variant="embedded" size="embedded" className="tv-link tv-center" aria-expanded={expanded} onClick={()=>{pause();expand(!expanded)}}>{expanded?'Thu gọn Euclid':'Xem từng phép chia'}</UiButton>
+        <UiButton variant="link" size="fit" className="tv-link tv-center" aria-expanded={expanded} onClick={()=>{pause();expand(!expanded)}}>{expanded?'Thu gọn Euclid':'Xem từng phép chia'}</UiButton>
         {expanded&&<Euclid key={p.at} op={gcd} pause={pause} advance={p.advanceDiagram}/>}
       </>}
       {bits?typeof activeBits?.value==='number'?<Bits number={activeBits.value}/>:<p>Chọn một biến số nguyên đã khởi tạo.</p>:

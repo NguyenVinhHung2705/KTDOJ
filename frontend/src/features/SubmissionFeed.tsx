@@ -1,3 +1,4 @@
+import { Progress } from '@/components/ui/progress'
 import {Button as UiButton} from '@/components/ui/button'
 import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
 import {Input as UiInput} from '@/components/ui/input'
@@ -51,7 +52,7 @@ export function GradingProgress({progress,rejudging}:{progress:Progress;rejudgin
   const showCount=state==='G'&&total!=null&&total>0&&completed!=null
   return <div className="sb-progress" role="status">
     <span>{rejudging?'Chấm lại · ':''}{names[state]}{showCount&&' · '+completed+'/'+total+' test'}</span>
-    {showCount&&<progress aria-label="Tiến độ chấm" max={total} value={completed}/>}
+    {showCount&&<Progress aria-label="Tiến độ chấm" max={total} value={completed}/>}
   </div>
 }
 
@@ -183,7 +184,7 @@ export default function SubmissionFeed({parts,user,requireLogin}:PageProps) {
     </div>:<>
       <div className="sb-controls">
         <div className="row">
-          <UiButton variant="embedded" size="embedded" className="sb-toggle" aria-pressed={automatic} onClick={()=>toggle(!automatic)}
+          <UiButton variant="option" size="fit" className="sb-toggle" aria-pressed={automatic} onClick={()=>toggle(!automatic)}
             title={automatic?'Tạm dừng cập nhật':'Bật cập nhật tự động'}>
             {automatic?<Pause size={13}/>:<Play size={13}/>}
             {automatic?'Tự cập nhật':'Đã tạm dừng'}

@@ -1,3 +1,4 @@
+import { Checkbox } from '@/components/ui/checkbox'
 import {Input as UiInput} from '@/components/ui/input'
 import {Button as UiButton} from '@/components/ui/button'
 import { useState, type FormEvent } from 'react'
@@ -50,7 +51,7 @@ export default function ModelCatalog({catalog:c,revision,current,choose,reload,e
     <div className="stack">
       <div className="imp-filters">
         <UiInput type="search" aria-label="Tìm model" placeholder="Tìm model…" value={query} onChange={e=>search(e.target.value)}/>
-        <label className="imp-check"><input type="checkbox" checked={onlyFree} onChange={e=>filter(e.target.checked)}/>Có gói miễn phí</label>
+        <label className="imp-check"><Checkbox checked={onlyFree} onCheckedChange={checked=>filter(checked===true)}/>Có gói miễn phí</label>
         <UiButton variant="outline" size="default" className="btn" disabled={busy||c.pending||!!meter} onClick={()=>send({action:'refresh'})}>
           <RefreshCw size={15}/>{c.pending?'Đang chờ importer…':'Đồng bộ Gemini'}</UiButton>
         <a className="row" href="https://aistudio.google.com/rate-limit" target="_blank" rel="noreferrer">Hạn mức AI Studio <ExternalLink size={14}/></a>

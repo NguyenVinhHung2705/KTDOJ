@@ -70,7 +70,7 @@
 .sb-usage svg { color:light-dark(#80878e,color-mix(in srgb,#80878e 32%,white)) }
 .sb-progress { display:grid; gap:4px; font-size:12px; color:light-dark(#285780,color-mix(in srgb,#285780 32%,white)) }
 .sb-row .sb-progress { margin-right:15px; max-width:175px }
-.sb-progress progress { height:6px; accent-color:#377fbb }
+.sb-progress [data-slot=progress] { height:6px; --progress-color:var(--info) }
 .sb-sidebar { display:grid; gap:16px; margin-top:46px }
 @media(min-width:901px) and (min-height:810px) { .sb-sidebar {position:sticky;top:var(--space-4)} }
 .sb-box { border:1px solid var(--line); background:var(--panel); border-radius:var(--radius) }

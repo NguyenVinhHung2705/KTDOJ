@@ -36,13 +36,22 @@ try {
         const viewport=await page.locator('main .table-wrap').first().evaluate(el=>[el.scrollWidth,el.clientWidth])
         assert.ok(viewport[0]<=viewport[1]+1,route+' needs horizontal scrolling at '+width+' '+viewport.join('/'))
       }
+      if(route==='problems'){
+        const footer=page.locator('footer.site-footer')
+        assert.equal(await footer.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(158, 26, 35)')
+        const logo=footer.locator('.brand img')
+        assert.equal(await logo.getAttribute('src'),'/logo.jpg')
+        assert.ok(await logo.evaluate(img=>img.naturalWidth>0&&getComputedStyle(img).objectFit==='contain'&&getComputedStyle(img).clipPath==='none'))
+        assert.deepEqual(await footer.locator('nav a').evaluateAll(links=>links.map(a=>a.hash)),
+          ['#/submissions','#/teams','#/proposals','#/status'])
+      }
       if(route==='problems'&&width<=768){
         const menu=page.getByRole('button',{name:'Danh mục'})
         await menu.focus()
         await page.keyboard.press('Enter')
         await page.waitForSelector('#site-menu a:focus')
         await page.keyboard.press('ArrowDown')
-        assert.equal(await page.locator('#site-menu a:focus').getAttribute('href'),'#/submissions')
+        await page.waitForSelector('#site-menu a[href="#/submissions"]:focus')
         await page.keyboard.press('Escape')
         await page.waitForSelector('#site-menu',{state:'detached'})
         assert.ok(await menu.evaluate(el=>document.activeElement===el))

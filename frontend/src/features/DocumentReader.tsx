@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import {Button as UiButton} from '@/components/ui/button'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Archive, BookOpen, Download, Paperclip, X } from 'lucide-react'
@@ -8,9 +9,9 @@ import PdfReader, { restoreReading } from './PdfReader'
 export type DocumentFile = {id:number; filename:string; title:string; author:string; viewer?:number}
 
 function DownloadFile({id,filename}:DocumentFile){
-  return <a className="btn" download={filename} href={'/api/knowledge/'+id+'/file/'} title={'Tải '+filename} aria-label="Tải về">
+  return <UiButton asChild variant="outline"><a className="btn" download={filename} href={'/api/knowledge/'+id+'/file/'} title={'Tải '+filename} aria-label="Tải về">
     <Download size={16}/><span>Tải về</span>
-  </a>
+  </a></UiButton>
 }
 
 export function Attachment({children,...file}:DocumentFile & {children:ReactNode}){
@@ -23,7 +24,7 @@ export function Attachment({children,...file}:DocumentFile & {children:ReactNode
   const show=()=>setOpen(true)
   return <div className="knowledge-attachment">
     <div className="knowledge-details">
-      <UiButton variant="embedded" size="embedded" type="button" className="knowledge-cover" data-format={format} aria-label={'Mở '+file.title}
+      <UiButton variant="ghost" size="fit" type="button" className="knowledge-cover" data-format={format} aria-label={'Mở '+file.title}
         aria-haspopup="dialog" onClick={show} tabIndex={-1}>
         <span>{format}</span>
         <svg viewBox="0 0 140 96" aria-hidden="true">
@@ -34,7 +35,7 @@ export function Attachment({children,...file}:DocumentFile & {children:ReactNode
       </UiButton>
       {children}
     </div>
-    <UiButton variant="embedded" size="embedded" type="button" className="knowledge-file" title={file.filename} aria-haspopup="dialog" onClick={show}>
+    <UiButton variant="ghost" size="fit" type="button" className="knowledge-file" title={file.filename} aria-haspopup="dialog" onClick={show}>
       <Paperclip size={15}/><span>{file.filename}</span>
     </UiButton>
     <div className="knowledge-actions">
@@ -48,14 +49,12 @@ export function Attachment({children,...file}:DocumentFile & {children:ReactNode
 }
 
 function Reader({file,close}:{file:DocumentFile; close:()=>void}){
-  const dialog=useRef<HTMLDialogElement>(null)
+  const dialog=useRef<HTMLDivElement>(null)
   const [pdf,setPdf]=useState<PDFDocumentProxy>()
   const [text,setText]=useState<string>()
   const [error,setError]=useState('')
   const ext=file.filename.split('.').pop()?.toLowerCase()
   useEffect(()=>{
-    const node=dialog.current!
-    node.showModal()
     const controller=new AbortController()
     let task:ReturnType<typeof import('pdfjs-dist').getDocument>|undefined
     async function load(){
@@ -79,23 +78,29 @@ function Reader({file,close}:{file:DocumentFile; close:()=>void}){
     return ()=>{
       controller.abort()
       void task?.destroy()
-      node.close()
     }
   },[ext,file.id])
-  return <dialog ref={dialog} className={'knowledge-reader'+(pdf?' reader-wide':'')} aria-label={file.title}
-    onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===dialog.current)close()}}>
-    {pdf?<PdfReader key={file.viewer} file={file} pdf={pdf} close={close} download={<DownloadFile {...file}/>}/>:<>
-      <div className="reader-head">
-        <strong title={file.filename}>{file.filename}</strong>
-        <DownloadFile {...file}/>
-        <UiButton variant="embedded" size="embedded" className="reader-close" aria-label="Đóng tài liệu" onClick={close}><X size={18}/></UiButton>
-      </div>
-      {error?<p className="reader-status" role="alert">{error}</p>:text!==undefined?
-        <div className="reader-body">
-          {ext==='zip'?<p>Danh sách tệp trong gói ZIP</p>:['docx','pptx','xlsx'].includes(ext||'')&&
-            <p>Bản xem trước dạng văn bản. Tải bản gốc để xem đầy đủ hình ảnh và định dạng.</p>}
-          <pre className={ext==='xlsx'?'reader-sheet':''}>{text||'Tệp không có nội dung văn bản để hiển thị.'}</pre>
-        </div>:<p className="reader-status" role="status">Đang mở tài liệu…</p>}
-    </>}
-  </dialog>
+  return <Dialog open onOpenChange={open=>{if(!open)close()}}>
+    <DialogContent ref={dialog} className={'knowledge-reader'+(pdf?' reader-wide':'')}
+      aria-describedby={undefined} showCloseButton={false}
+      onEscapeKeyDown={event=>{
+        // First let the PDF reader dismiss its mobile outline or exit fullscreen.
+        if(dialog.current?.querySelector('.pdf-reader[data-full=true],.pdf-reader[data-narrow=true] .pdf-sidebar'))event.preventDefault()
+      }}>
+      <DialogTitle className="tw:sr-only">{file.title}</DialogTitle>
+      {pdf?<PdfReader key={file.viewer} file={file} pdf={pdf} close={close} download={<DownloadFile {...file}/>}/>:<>
+        <div className="reader-head">
+          <strong title={file.filename}>{file.filename}</strong>
+          <DownloadFile {...file}/>
+          <UiButton variant="ghost" size="icon-sm" className="reader-close" aria-label="Đóng tài liệu" onClick={close}><X size={18}/></UiButton>
+        </div>
+        {error?<p className="reader-status" role="alert">{error}</p>:text!==undefined?
+          <div className="reader-body">
+            {ext==='zip'?<p>Danh sách tệp trong gói ZIP</p>:['docx','pptx','xlsx'].includes(ext||'')&&
+              <p>Bản xem trước dạng văn bản. Tải bản gốc để xem đầy đủ hình ảnh và định dạng.</p>}
+            <pre className={ext==='xlsx'?'reader-sheet':''}>{text||'Tệp không có nội dung văn bản để hiển thị.'}</pre>
+          </div>:<p className="reader-status" role="status">Đang mở tài liệu…</p>}
+      </>}
+    </DialogContent>
+  </Dialog>
 }

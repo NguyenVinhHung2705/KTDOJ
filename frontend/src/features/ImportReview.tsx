@@ -1,3 +1,4 @@
+import { Badge as UiBadge } from '@/components/ui/badge'
 import {Input as UiInput} from '@/components/ui/input'
 import {Button as UiButton} from '@/components/ui/button'
 import {Textarea as UiTextarea} from '@/components/ui/textarea'
@@ -14,7 +15,7 @@ export function Subtasks({groups,onChange,points,hidden}:{groups:Group[];onChang
   }
   return <div className="bubble stack">
     <div className="imp-top"><b>Điểm theo subtask</b>
-      <span className={'badge '+(total===points?'level0':'level2')}>Đã chia {total} / {points} điểm</span></div>
+      <UiBadge variant="ghost" className={'badge '+(total===points?'level0':'level2')}>Đã chia {total} / {points} điểm</UiBadge></div>
     <small>Đúng tất cả test trong nhóm mới nhận điểm. Mỗi test ẩn thuộc đúng một nhóm. Nhập số test như 2-5, 8.</small>
     <small>Test ẩn theo thứ tự sau khi lưu · {hidden.join(', ')||'Chưa có test ẩn'}</small>
     {groups.map((g,i)=><div className="imp-group" key={i}>

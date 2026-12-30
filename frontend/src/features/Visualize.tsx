@@ -333,8 +333,8 @@ function Memory({ before, after, returned, accesses, python }: {
     <div className="vz-between">
       <h3>Trạng thái</h3>
       <div className="vz-switch">
-        <UiButton variant="embedded" size="embedded" aria-pressed={prior} onClick={() => setPrior(true)}>Trước bước</UiButton>
-        <UiButton variant="embedded" size="embedded" aria-pressed={!prior} onClick={() => setPrior(false)}>Sau bước</UiButton>
+        <UiButton variant="option" size="fit" aria-pressed={prior} onClick={() => setPrior(true)}>Trước bước</UiButton>
+        <UiButton variant="option" size="fit" aria-pressed={!prior} onClick={() => setPrior(false)}>Sau bước</UiButton>
       </div>
     </div>
     {!!objects.length && <>
@@ -353,7 +353,7 @@ function Memory({ before, after, returned, accesses, python }: {
     </>}
     <h4><Layers /> Ngăn xếp lời gọi · {frames.length}</h4>
     <div className="vz-frames">
-      {frames.map(f => <UiButton variant="embedded" size="embedded" key={f.id} aria-pressed={frame === f}
+      {frames.map(f => <UiButton variant="option" size="fit" key={f.id} aria-pressed={frame === f}
         onClick={() => setSelection(selection === f.id ? null : f.id)}>
         {f.name} <small>#{f.id}</small>
       </UiButton>)}
@@ -465,7 +465,7 @@ function Studio({ user, requireLogin, active }: StudioProps) {
     <div className="card">
       <div className="vz-between">
         <div className="vz-switch" role="group" aria-label="Ngôn ngữ trực quan hóa">
-          {languages.map(lang => <UiButton variant="embedded" size="embedded" key={lang.runtime} disabled={busy}
+          {languages.map(lang => <UiButton variant="option" size="fit" key={lang.runtime} disabled={busy}
             aria-pressed={runtime === lang.runtime}
             onClick={() => {
               if (lang !== language) choose(selected.current.get(lang.runtime) ?? samples.findIndex(s => s.language === lang))
@@ -528,10 +528,10 @@ export default function Visualize({ user, requireLogin, parts }: PageProps) {
         <h1>Trực quan hóa</h1>
       </div>
       <div className="vz-switch" role="group" aria-label="Chế độ trực quan hóa">
-        <UiButton variant="embedded" size="embedded" aria-pressed={!custom&&!quick&&!compare} onClick={()=>{setCompare(false);setQuick(false);setCustom(false)}}><BarChart3 /> Thuật toán</UiButton>
-        <UiButton variant="embedded" size="embedded" aria-pressed={!custom&&quick&&!compare} onClick={()=>{setCompare(false);setQuick(true);setCustom(false)}}><Layers /> Mô phỏng nhanh</UiButton>
-        <UiButton variant="embedded" size="embedded" aria-pressed={custom} onClick={() => {setCompare(false);setCustom(true)}}><Code2 /> Mã của bạn</UiButton>
-        <UiButton variant="embedded" size="embedded" aria-pressed={compare} onClick={() => {setCompare(true);setCustom(false)}}><Columns2 /> So sánh</UiButton>
+        <UiButton variant="option" size="fit" aria-pressed={!custom&&!quick&&!compare} onClick={()=>{setCompare(false);setQuick(false);setCustom(false)}}><BarChart3 /> Thuật toán</UiButton>
+        <UiButton variant="option" size="fit" aria-pressed={!custom&&quick&&!compare} onClick={()=>{setCompare(false);setQuick(true);setCustom(false)}}><Layers /> Mô phỏng nhanh</UiButton>
+        <UiButton variant="option" size="fit" aria-pressed={custom} onClick={() => {setCompare(false);setCustom(true)}}><Code2 /> Mã của bạn</UiButton>
+        <UiButton variant="option" size="fit" aria-pressed={compare} onClick={() => {setCompare(true);setCustom(false)}}><Columns2 /> So sánh</UiButton>
       </div>
     </div>
     {!custom&&!quick&&!compare&&<Library slug={parts[1]||'bubble-sort'}/>}

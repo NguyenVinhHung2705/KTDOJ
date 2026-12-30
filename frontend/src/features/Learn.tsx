@@ -1,3 +1,5 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Progress } from '@/components/ui/progress'
 import {Modal} from '@/components/Modal'
 import {Button as UiButton} from '@/components/ui/button'
 import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
@@ -45,7 +47,7 @@ function TopicMenu({name,children}:{name:string;children:ReactNode}){
   return <aside className="lr-nav" onKeyDown={event=>{
     if(open&&event.key==='Escape'){toggle(false);trigger.current?.focus()}
   }}>
-    <UiButton variant="embedded" size="embedded" ref={trigger} className="lr-trigger" aria-expanded={open} aria-controls="learning-topics"
+    <UiButton variant="ghost" size="fit" ref={trigger} className="lr-trigger" aria-expanded={open} aria-controls="learning-topics"
       onClick={()=>toggle(!open)}><Layers size={18}/><span>{name}</span><ChevronDown size={18}/></UiButton>
     <div className="lr-options" id="learning-topics" data-open={open} onClick={event=>{
       if((event.target as Element).closest('.lr-choice'))toggle(false)
@@ -87,7 +89,7 @@ function OpenLessons({login}:{login:()=>void}){
         <p>Thử sức với các bài nhập môn. Đăng nhập để đánh giá đầu vào, chọn mục tiêu và theo dõi tiến độ từng chủ đề.</p>
         <div className="row">
           <UiButton variant="default" size="default" className="btn primary" onClick={login}>Đăng nhập để bắt đầu <ArrowRight size={17}/></UiButton>
-          <a className="btn" href="#/problems">Kho bài tập</a>
+          <UiButton asChild variant="outline"><a className="btn" href="#/problems">Kho bài tập</a></UiButton>
         </div>
       </div>
       <LearnStairs/>
@@ -96,10 +98,10 @@ function OpenLessons({login}:{login:()=>void}){
       <TopicMenu name="Chọn chủ đề">
         <h2 className="lr-nav-title">Chủ đề luyện tập</h2>
         <div className="lr-list">
-          <UiButton variant="embedded" size="embedded" className="lr-choice" aria-pressed={selected===null} onClick={()=>select(null)}>
+          <UiButton variant="option" size="fit" className="lr-choice" aria-pressed={selected===null} onClick={()=>select(null)}>
             <Flag size={17}/>Làm quen<small>{samples.length}</small>
           </UiButton>
-          {[...topics].map(([name,items])=><UiButton variant="embedded" size="embedded" className="lr-choice" key={name}
+          {[...topics].map(([name,items])=><UiButton variant="option" size="fit" className="lr-choice" key={name}
             aria-pressed={selected===name} onClick={()=>select(name)}>
             <BookOpen size={16}/>{name}<small>{items.length}</small>
           </UiButton>)}
@@ -223,11 +225,11 @@ function UnitView({unit,topic,select,next,suggestion}:{
         <h2>{unit.name}</h2>
         {!unit.issue&&!locked&&<>
           <p>Đã giải <b>{unit.solved}</b> bài · Mục tiêu <b>{unit.target}</b> bài</p>
-          <progress value={Math.min(unit.solved,unit.target)} max={unit.target} aria-label="Tiến độ chủ đề"/>
+          <Progress value={Math.min(unit.solved,unit.target)} max={unit.target} aria-label="Tiến độ chủ đề"/>
           {unit.complete&&next?<UiButton variant="default" size="default" className="btn primary" onClick={()=>select(next.id)}>Chủ đề tiếp theo <ArrowRight size={16}/></UiButton>:
-            recommended?<a href={link(recommended.code)} className="btn primary">
+            recommended?<UiButton asChild variant="default"><a href={link(recommended.code)} className="btn primary">
               {unit.complete?'Luyện thêm':recommended.verdict?'Làm lại':unit.solved?'Làm tiếp':'Bắt đầu'} · {recommended.title}<ArrowRight size={16}/>
-            </a>:null}
+            </a></UiButton>:null}
         </>}
       </div>
       <LearnStairs/>
@@ -235,7 +237,7 @@ function UnitView({unit,topic,select,next,suggestion}:{
     {unit.issue?<div className="lr-text"><p className="error">{unit.issue}</p></div>:locked?
       <div className="lr-text stack">
         <h3>Chủ đề cần hoàn thành trước</h3>
-        {unit.blocked.map(id=><UiButton variant="embedded" size="embedded" key={id} className="lr-prerequisite" onClick={()=>select(id)}>
+        {unit.blocked.map(id=><UiButton variant="ghost" size="fit" key={id} className="lr-prerequisite" onClick={()=>select(id)}>
           <BookOpen size={17}/>{topic(id)}<ChevronRight size={16}/>
         </UiButton>)}
       </div>:<>
@@ -311,24 +313,26 @@ function Workspace({course,refresh,userId}:{course:Course;refresh:()=>void;userI
       <TopicMenu name={'Chọn chủ đề · '+completed+'/'+plan.length+' hoàn thành'}>
         <div className="lr-progress">
           <div><strong>Tiến độ lộ trình</strong><span>{completed}/{plan.length} chủ đề</span></div>
-          <progress aria-label="Tiến độ theo chủ đề" value={completed} max={plan.length||1}/>
+          <Progress aria-label="Tiến độ theo chủ đề" value={completed} max={plan.length||1}/>
         </div>
-        <div className="lr-tabs">
-          <UiButton variant="embedded" size="embedded" aria-pressed={!all} onClick={()=>expand(false)}>Lộ trình</UiButton>
-          <UiButton variant="embedded" size="embedded" aria-pressed={all} onClick={()=>expand(true)}>Tất cả</UiButton>
-        </div>
-        <div className="lr-list">
-          {list.map((u,i)=><UiButton variant="embedded" size="embedded" key={u.id} className="lr-choice" onClick={()=>select(u.id)}
-            data-complete={u.complete} aria-pressed={u.id===current?.id}>
-            <span className="lr-node">
-              {u.issue?<TriangleAlert size={15}/>:u.blocked.length?<LockKeyhole size={14}/>:u.complete?<Check size={15}/>:i+1}
-            </span>
-            <span>{u.name}<span className="visually-hidden">
-              {u.issue?'Chưa có bài học':u.blocked.length?'Chưa mở khóa':u.complete?'Hoàn thành':'Có thể học'}
-            </span></span>
-            <small title="Số bài đã giải trên tổng số bài">{u.solved}/{u.total}</small>
-          </UiButton>)}
-        </div>
+        <Tabs className="view-tabs" value={all?'all':'plan'} onValueChange={value=>expand(value==='all')}>
+          <TabsList variant="line" className="lr-tabs" aria-label="Danh sách chủ đề">
+            <TabsTrigger value="plan">Lộ trình</TabsTrigger>
+            <TabsTrigger value="all">Tất cả</TabsTrigger>
+          </TabsList>
+          <TabsContent value={all?'all':'plan'} className="lr-list">
+            {list.map((u,i)=><UiButton variant="option" size="fit" key={u.id} className="lr-choice" onClick={()=>select(u.id)}
+              data-complete={u.complete} aria-pressed={u.id===current?.id}>
+              <span className="lr-node">
+                {u.issue?<TriangleAlert size={15}/>:u.blocked.length?<LockKeyhole size={14}/>:u.complete?<Check size={15}/>:i+1}
+              </span>
+              <span>{u.name}<span className="visually-hidden">
+                {u.issue?'Chưa có bài học':u.blocked.length?'Chưa mở khóa':u.complete?'Hoàn thành':'Có thể học'}
+              </span></span>
+              <small title="Số bài đã giải trên tổng số bài">{u.solved}/{u.total}</small>
+            </UiButton>)}
+          </TabsContent>
+        </Tabs>
       </TopicMenu>
       <div className="lr-main">
         {current?<UnitView unit={current} topic={topic} select={select} next={next} suggestion={d.suggestions.find(p=>p.topic===current.id)}/>:

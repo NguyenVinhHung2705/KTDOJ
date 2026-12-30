@@ -1,3 +1,4 @@
+import { Badge as UiBadge } from '@/components/ui/badge'
 import {Table as UiTable} from '@/components/ui/table'
 import {Button as UiButton} from '@/components/ui/button'
 import {Input as UiInput} from '@/components/ui/input'
@@ -52,17 +53,17 @@ function Details({parts,user}:PageProps){
         {s.progress&&<GradingProgress progress={s.progress} rejudging={s.rejudging}/>}
         {s.mine&&!live&&!s.rejudging&&<div className={'next-step'+(s.verdict==='AC'?' solved':'')} role="status">
           <span>{s.verdict==='AC'?'Đã giải đúng bài này.':reason||(s.preview?'Chạy thử không tính điểm. Bạn có thể tiếp tục viết mã và nộp bài.':'Bạn có thể quay lại đề để kiểm tra mã.')}</span>
-          {s.verdict==='AC'?<a className="btn" href={s.exam?'#/contests/'+s.exam.contest+(s.exam.virtual?'/virtual':''):'#/problems'}>
-            {s.exam?'Trở về cuộc thi':'Chọn bài tiếp theo'}<ArrowRight size={15}/></a>:
-            <a className="btn" href={s.verdict==='IE'?'#/status':problem+'?editor=1'}>
-              {s.verdict==='IE'?'Xem máy chấm':'Quay lại viết mã'}<ArrowRight size={15}/></a>}
+          {s.verdict==='AC'?<UiButton asChild variant="outline"><a className="btn" href={s.exam?'#/contests/'+s.exam.contest+(s.exam.virtual?'/virtual':''):'#/problems'}>
+            {s.exam?'Trở về cuộc thi':'Chọn bài tiếp theo'}<ArrowRight size={15}/></a></UiButton>:
+            <UiButton asChild variant="outline"><a className="btn" href={s.verdict==='IE'?'#/status':problem+'?editor=1'}>
+              {s.verdict==='IE'?'Xem máy chấm':'Quay lại viết mã'}<ArrowRight size={15}/></a></UiButton>}
         </div>}
         <div className="metrics">
           {[[s.exam?'Điểm lượt thi · '+s.exam.format:'Điểm',score(s)],['Thời gian',s.seconds==null?'—':s.seconds.toFixed(3)+' s'],['Bộ nhớ',memorySize(s.memory)]].map(([label,v])=><div key={label}>{label}<strong>{v}</strong></div>)}
         </div>
         {s.exam&&<p>Điểm gốc của bài · {score({...s,exam:null})}{s.exam.format==='IOI'&&' · Bảng thi lấy điểm cao nhất của từng nhóm qua các lượt.'}</p>}
         {groups.size>0&&<div className="row"><b>Điểm gốc theo subtask</b>
-          {[...groups].map(([name,g])=><span key={name} className={'badge '+(g.points?'level0':'level2')}>{name} · {score(g)}</span>)}
+          {[...groups].map(([name,g])=><UiBadge variant="ghost" key={name} className={'badge '+(g.points?'level0':'level2')}>{name} · {score(g)}</UiBadge>)}
         </div>}
         {s.output&&<pre>{s.output}</pre>}
         {s.history?.length>1&&<details><summary>Lịch sử chấm</summary>
@@ -74,7 +75,7 @@ function Details({parts,user}:PageProps){
         <div className="row">
           {s.mine&&!s.entry&&!s.preview&&<UiButton variant="outline" size="default" className="btn" onClick={()=>action('share')}><Share2 size={16}/>{s.shared?'Dừng chia sẻ mã nguồn':'Chia sẻ mã nguồn'}</UiButton>}
           {user?.permissions.includes('submissions.rejudge')&&!s.preview&&<UiButton variant="outline" size="default" disabled={live||s.rejudging} className="btn" onClick={()=>action('again')}><RefreshCw size={16}/>Chấm lại</UiButton>}
-          <a className="btn" href={s.exam?'#/contests/'+s.exam.contest+(s.exam.virtual?'/virtual':''):'#/learn'}>{s.entry?'Cuộc thi':'Xem tiến độ học'}<ArrowRight size={16}/></a>
+          <UiButton asChild variant="outline"><a className="btn" href={s.exam?'#/contests/'+s.exam.contest+(s.exam.virtual?'/virtual':''):'#/learn'}>{s.entry?'Cuộc thi':'Xem tiến độ học'}<ArrowRight size={16}/></a></UiButton>
         </div>
       </>}
     </div>

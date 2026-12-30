@@ -1,3 +1,5 @@
+import { Slider } from '@/components/ui/slider'
+import {Input as UiInput} from '@/components/ui/input'
 import {Modal} from '@/components/Modal'
 import {Button as UiButton} from '@/components/ui/button'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
@@ -118,7 +120,7 @@ export default function AvatarDialog({ user, close, refresh }: Props) {
   return <Modal className="avatar-dialog" title={remove?'Khôi phục ảnh mặc định?':'Đổi ảnh đại diện'} close={close} busy={busy}>
     <header>
       <h2 id="avatar-title">{remove ? 'Khôi phục ảnh mặc định?' : 'Đổi ảnh đại diện'}</h2>
-      <UiButton variant="embedded" size="embedded" type="button" disabled={busy} aria-label="Đóng" onClick={close}><X size={19}/></UiButton>
+      <UiButton variant="ghost" size="icon-sm" type="button" disabled={busy} aria-label="Đóng" onClick={close}><X size={19}/></UiButton>
     </header>
     {crop ? <>
       <div className="avatar-crop">
@@ -134,8 +136,9 @@ export default function AvatarDialog({ user, close, refresh }: Props) {
       <p id="avatar-hint">Kéo ảnh hoặc dùng phím mũi tên để căn chỉnh.</p>
       <label className="avatar-zoom">
         <ZoomIn size={17}/>
-        <input type="range" aria-label="Thu phóng" min="1" max="4" step=".01" value={zoom} disabled={busy}
-          onChange={e => setCrop(centered(crop.image, e.target.valueAsNumber, crop.x + crop.side / 2, crop.y + crop.side / 2))}/>
+        <Slider aria-label="Thu phóng" min={1} max={4} step={0.01} value={[zoom]} disabled={busy}
+          aria-valuetext={Math.round(zoom*100)+'%'}
+          onValueChange={([scale])=>setCrop(centered(crop.image,scale,crop.x+crop.side/2,crop.y+crop.side/2))}/>
         <span>{Math.round(zoom * 100)}%</span>
       </label>
     </> : <>
@@ -143,21 +146,21 @@ export default function AvatarDialog({ user, close, refresh }: Props) {
       <p>{remove ? 'Ảnh hiện tại sẽ bị xóa khỏi hồ sơ của bạn.' : 'JPG, PNG hoặc WebP · Tối đa 10 MB'}</p>
     </>}
     {error && <div role="alert">{error}</div>}
-    {!remove && <input type="file" aria-label="Tệp ảnh đại diện" hidden ref={file} accept="image/jpeg,image/png,image/webp"
+    {!remove && <UiInput type="file" aria-label="Tệp ảnh đại diện" hidden ref={file} accept="image/jpeg,image/png,image/webp"
       onChange={e => {
         const image = e.target.files?.[0]
         e.target.value = ''
         if (image) void choose(image)
       }}/>}
     <div className="avatar-buttons">
-      {remove ? <UiButton variant="embedded" size="embedded" type="button" onClick={close} disabled={busy}>Hủy</UiButton>
-        : <UiButton variant="embedded" size="embedded" type="button" className={crop ? '' : 'avatar-primary'} onClick={() => file.current?.click()} disabled={busy}>
+      {remove ? <UiButton variant="outline" size="default" type="button" onClick={close} disabled={busy}>Hủy</UiButton>
+        : <UiButton variant={crop?'outline':'default'} size="default" type="button" className={crop ? '' : 'avatar-primary'} onClick={() => file.current?.click()} disabled={busy}>
           <ImagePlus size={17}/>{crop ? 'Chọn lại' : 'Chọn ảnh'}</UiButton>}
-      {(remove || crop) && <UiButton variant="embedded" size="embedded" type="button" disabled={busy} className="avatar-primary" onClick={save}>
+      {(remove || crop) && <UiButton variant="default" size="default" type="button" disabled={busy} className="avatar-primary" onClick={save}>
         {busy ? 'Đang lưu…' : remove ? 'Khôi phục' : 'Lưu ảnh'}
       </UiButton>}
     </div>
-    {user.avatar_url && !remove && !crop && <UiButton variant="embedded" size="embedded" type="button" className="avatar-reset" disabled={busy}
+    {user.avatar_url && !remove && !crop && <UiButton variant="link" size="fit" type="button" className="avatar-reset" disabled={busy}
       onClick={() => { setRemove(true); setError('') }}>
       <RotateCcw size={15}/>Dùng ảnh mặc định
     </UiButton>}

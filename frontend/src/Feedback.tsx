@@ -1,4 +1,6 @@
 import {Button as UiButton} from '@/components/ui/button'
+import { Alert } from '@/components/ui/alert'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { ReactNode } from 'react'
 import { AlertCircle, LogIn, RotateCw } from 'lucide-react'
 
@@ -10,15 +12,15 @@ type PendingProps = {
 }
 
 export function Pending({label='Đang tải…', error, retry, children}: PendingProps) {
-  if (error) return <div className="error feedback-error" role="alert">
+  if (error) return <Alert variant="destructive" className="error feedback-error">
     <AlertCircle size={18} aria-hidden="true"/>
     <span>{error}</span>
     {retry && <UiButton variant="outline" size="default" className="btn" onClick={retry}><RotateCw size={15}/>Thử lại</UiButton>}
     {children}
-  </div>
+  </Alert>
   return <div className="pending" role="status">
     <span>{label}</span>
-    <div aria-hidden="true"><i/><i/><i/></div>
+    <div aria-hidden="true"><Skeleton/><Skeleton/><Skeleton/></div>
   </div>
 }
 
@@ -32,7 +34,7 @@ export function SignInPrompt({title, children, login}: {
     <p>{children}</p>
     <div className="row">
       <UiButton variant="default" size="default" className="btn primary" onClick={login}><LogIn size={17}/>Đăng nhập để tiếp tục</UiButton>
-      <a href="#/problems" className="btn">Kho bài tập</a>
+      <UiButton asChild variant="outline"><a href="#/problems" className="btn">Kho bài tập</a></UiButton>
     </div>
   </section>
 }

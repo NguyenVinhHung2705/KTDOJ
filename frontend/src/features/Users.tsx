@@ -85,7 +85,7 @@ export default function UsersPage({user}:PageProps) {
   return <section className="users-board" aria-labelledby="users-title">
     <header>
       <h1 id="users-title">Người dùng</h1>
-      <a className="btn" href="#/rankings"><UsersRound size={17}/>Bảng xếp hạng</a>
+      <UiButton asChild variant="outline"><a className="btn" href="#/rankings"><UsersRound size={17}/>Bảng xếp hạng</a></UiButton>
     </header>
     <div className="users-tools">
       {data?<Pager data={data} term={term}/>:<span role="status">{error?'':'Đang tải…'}</span>}
@@ -95,7 +95,7 @@ export default function UsersPage({user}:PageProps) {
         if(location.hash===target)reload()
         else location.hash=target
       }}>
-        <UiButton variant="embedded" size="embedded" aria-label="Tìm kiếm"><Search size={16}/></UiButton>
+        <UiButton variant="ghost" size="icon-sm" aria-label="Tìm kiếm"><Search size={16}/></UiButton>
         <UiInput type="search" aria-label="Tìm người dùng" placeholder="Tìm tên đăng nhập hoặc họ tên…" autoComplete="off"
           maxLength={150} value={input} onChange={event=>setInput(event.target.value)}/>
       </form>

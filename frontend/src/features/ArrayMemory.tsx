@@ -59,13 +59,13 @@ export default function ArrayMemory({ id, aliases, values, previous, next, acces
         <strong>{aliases.join(' = ') || name}</strong>
         <small>{aliases.length ? '#' + id + ' · ' : ''}{values.length} ô</small>
       </div>
-      {numeric && <UiButton variant="embedded" size="embedded" className="memory-style" onClick={() => setChart(!chart)}>
+      {numeric && <UiButton variant="ghost" size="fit" className="memory-style" onClick={() => setChart(!chart)}>
         {chart ? <Columns3 /> : <ChartColumn />}{chart ? 'Chỉ ô' : 'Cột và ô'}
       </UiButton>}
     </div>
     {values.length ? <div className="memory-window" ref={viewport}>
       {cells.map(({ value, i, mode, before, after, changed }) =>
-        <UiButton variant="embedded" size="embedded" key={i} className="memory-slot" type="button" data-mode={mode} aria-pressed={pin === i}
+        <UiButton variant="option" size="fit" key={i} className="memory-slot" type="button" data-mode={mode} aria-pressed={pin === i}
           onClick={() => select(pin === i ? null : i)}
           aria-label={name + '[' + i + '] = ' + format(value) + (changed ? ', ' + before + ' → ' + after : '')}
           title={name + '[' + i + '] · ' + before + ' → ' + after}>
@@ -85,7 +85,7 @@ export default function ArrayMemory({ id, aliases, values, previous, next, acces
         {name}[{cell.i}] {cell.changed ? cell.before + ' → ' + cell.after : '= ' + format(cell.value)}
       </span>)}
       {!pinned && active.length > 4 && <small>+{active.length - 4} ô</small>}
-      {pinned && <UiButton variant="embedded" size="embedded" aria-label="Bỏ ghim ô" onClick={() => select(null)}><X size={15}/></UiButton>}
+      {pinned && <UiButton variant="ghost" size="fit" aria-label="Bỏ ghim ô" onClick={() => select(null)}><X size={15}/></UiButton>}
       {!detail.length && previous && next && next.length < previous.length &&
         <small>Độ dài {previous.length} → {next.length}</small>}
       {!detail.length && values.length > 0 && <small>Chọn một ô để theo dõi giá trị qua từng bước.</small>}

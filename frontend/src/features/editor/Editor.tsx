@@ -1,3 +1,4 @@
+import { Checkbox } from '@/components/ui/checkbox'
 import {Modal} from '@/components/Modal'
 import {Button as UiButton} from '@/components/ui/button'
 import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
@@ -75,7 +76,7 @@ export function EditorSettings({close,language,prefs}:DialogProps) {
         </UiNativeSelect>
       </label>
       {switches.map(([key,label])=><label key={key}>{label}
-        <input type="checkbox" checked={value[key]} onChange={event=>update({[key]:event.target.checked})}/>
+        <Checkbox checked={value[key]} onCheckedChange={checked=>update({[key]:checked===true})}/>
       </label>)}
     </div>
     <div className="sd-shortcuts">

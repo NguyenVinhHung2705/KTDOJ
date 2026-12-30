@@ -136,7 +136,7 @@
 .pf-tabs {overflow:auto;scrollbar-width:thin;gap:4px}
 .pf-tabs button,.pf-all {white-space:nowrap;gap:6px;font-weight:500;color:var(--pf-dim)}
 .pf-tabs button {padding:9px;font-size:12px;border-radius:6px}
-.pf-tabs button:hover,.pf-tabs [aria-pressed=true] {background:var(--pf-hover);color:var(--pf-fg)}
+.pf-tabs button:hover,.pf-tabs [aria-selected=true] {background:var(--pf-hover);color:var(--pf-fg)}
 .pf-all {font-size:11px;margin-left:auto}
 .pf-record {padding:14px;gap:16px;border-radius:6px;font-size:13px;min-height:51px}
 .pf-record:nth-child(even) {background:var(--pf-soft)}

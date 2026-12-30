@@ -1,5 +1,5 @@
 .rankings .page-head p,.rankings small {font-size:13px;color:var(--muted)}
-.rankings .tabs {padding:6px 20px 0}
+.rankings [role=tablist] {width:100%;padding:6px 20px 0;border-bottom:1px solid var(--line)}
 .rankings .search {max-width:410px}
 .rankings .rank-mine {background:var(--brand-faint);box-shadow:inset 3px 0 var(--brand)}
 .rankings .rank-active {font-weight:700;color:var(--deep)}
@@ -18,8 +18,8 @@
 .rank-2 {background:var(--line);color:light-dark(#435b70,color-mix(in srgb,#435b70 32%,white))}
 .rank-3 {background:var(--line);color:light-dark(#934311,color-mix(in srgb,#934311 32%,white))}
 @media(max-width:760px){
-  .rankings .tabs {gap:6px 12px;padding-inline:12px}
-  .rankings .tabs button {font-size:12px}
+  .rankings [role=tablist] {gap:6px 12px;padding-inline:12px}
+  .rankings [role=tablist] button {font-size:12px}
   .rankings tbody,.rankings table {display:block}
   .rankings thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   .rankings tr {display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px;border-top:1px solid var(--line);padding:12px 14px}
@@ -32,5 +32,5 @@
   .rankings td:is(:nth-child(3),:nth-child(4),:nth-child(5)) {order:2}
 }
 @media(max-width:370px){
-  .rankings .tabs {display:grid;grid-template-columns:repeat(2,1fr)}
+  .rankings [role=tablist] {display:grid;grid-template-columns:repeat(2,1fr)}
 }

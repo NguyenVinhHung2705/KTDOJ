@@ -92,7 +92,7 @@ export function VerificationPage({token, pending, onLogin}:{
       </UiButton>
       {!resending&&<UiButton variant="link" size="default" type="button" className="link" disabled={busy} onClick={()=>{setError('');setResending(true)}}>Yêu cầu liên kết mới</UiButton>}
     </>}
-    <UiButton variant="embedded" size="embedded" className={verified?'btn primary':'link'} type="button" onClick={onLogin}>Đăng nhập</UiButton>
+    <UiButton variant={verified?'default':'link'} size="default" className={verified?'btn primary':'link'} type="button" onClick={onLogin}>Đăng nhập</UiButton>
   </form>
 }
 

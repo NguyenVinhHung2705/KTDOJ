@@ -77,7 +77,7 @@ try {
   assert.equal(await page.locator('.pc-choice').count(),1)
   assert.match(await page.locator('.pc-choice').innerText(),/Đường đi ngắn nhất/)
   await search.fill('tong')
-  const choices = page.locator('.pc-choice input')
+  const choices = page.locator('.pc-choice').getByRole('checkbox')
   await choices.check()
   await search.fill('')
   await page.getByLabel('Trạng thái giải').selectOption('new')

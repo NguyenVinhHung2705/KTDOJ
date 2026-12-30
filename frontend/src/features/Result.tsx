@@ -1,3 +1,4 @@
+import { Badge as UiBadge } from '@/components/ui/badge'
 import { useApi } from '../api/client'
 import { useEffect, useState } from 'react'
 
@@ -23,5 +24,5 @@ export function useResult(id:number|string|null){
 }
 export function Verdict({item}:{item:any}){
   const code=item.verdict||item.state
-  return <span className={'badge '+(['AC','RUN'].includes(code)?'level0':['QU','P','G','PAC'].includes(code)?'level1':'level2')} title={names[code]}>{names[code]&&!item.verdict?names[code]:code}</span>
+  return <UiBadge variant="ghost" className={'badge '+(['AC','RUN'].includes(code)?'level0':['QU','P','G','PAC'].includes(code)?'level1':'level2')} title={names[code]}>{names[code]&&!item.verdict?names[code]:code}</UiBadge>
 }

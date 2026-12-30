@@ -4,16 +4,16 @@ import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
 const buttonVariants = cva(
-  "tw:inline-flex tw:shrink-0 tw:items-center tw:justify-center tw:gap-2 tw:rounded-md tw:text-sm tw:font-medium tw:whitespace-nowrap tw:transition-all tw:outline-none tw:focus-visible:border-ring tw:focus-visible:ring-[3px] tw:focus-visible:ring-ring/50 tw:disabled:pointer-events-none tw:disabled:opacity-50 tw:aria-invalid:border-destructive tw:aria-invalid:ring-destructive/20 tw:dark:aria-invalid:ring-destructive/40 tw:[&_svg]:pointer-events-none tw:[&_svg]:shrink-0 tw:[&_svg:not([class*=size-])]:size-4",
+  "tw:motion-safe:transition-colors tw:outline-none tw:focus-visible:border-ring tw:focus-visible:ring-[3px] tw:focus-visible:ring-ring/50 tw:disabled:pointer-events-none tw:disabled:opacity-50 tw:aria-invalid:border-destructive tw:aria-invalid:ring-destructive/20 tw:dark:aria-invalid:ring-destructive/40 tw:[&_svg]:pointer-events-none tw:[&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        embedded: "",
-        default: "tw:bg-primary tw:text-primary-foreground tw:hover:bg-primary/90",
+        option: "tw:rounded-md tw:hover:bg-muted tw:aria-pressed:bg-accent tw:aria-pressed:text-accent-foreground",
+        default: "tw:bg-primary tw:text-primary-foreground tw:hover:bg-[var(--solid-hover)]",
         destructive:
           "tw:bg-destructive tw:text-white tw:hover:bg-destructive/90 tw:focus-visible:ring-destructive/20 tw:dark:bg-destructive/60 tw:dark:focus-visible:ring-destructive/40",
         outline:
-          "tw:border tw:bg-background tw:shadow-xs tw:hover:bg-accent tw:hover:text-accent-foreground tw:dark:border-input tw:dark:bg-input/30 tw:dark:hover:bg-input/50",
+          "tw:border tw:border-border tw:bg-background tw:shadow-xs tw:hover:bg-accent tw:hover:text-accent-foreground tw:dark:border-input tw:dark:bg-input/30 tw:dark:hover:bg-input/50",
         secondary:
           "tw:bg-secondary tw:text-secondary-foreground tw:hover:bg-secondary/80",
         ghost:
@@ -21,7 +21,8 @@ const buttonVariants = cva(
         link: "tw:text-accent-foreground tw:underline-offset-4 tw:hover:underline",
       },
       size: {
-        embedded: "",
+        // Controls inside diagrams, code rows and reader toolbars own their geometry.
+        fit: "tw:focus-visible:ring-inset",
         default: "tw:h-9 tw:px-4 tw:py-2 tw:has-[>svg]:px-3",
         xs: "tw:h-6 tw:gap-1 tw:rounded-md tw:px-2 tw:text-xs tw:has-[>svg]:px-1.5 tw:[&_svg:not([class*=size-])]:size-3",
         sm: "tw:h-8 tw:gap-1.5 tw:rounded-md tw:px-3 tw:has-[>svg]:px-2.5",
@@ -32,6 +33,10 @@ const buttonVariants = cva(
         "icon-lg": "tw:size-10",
       },
     },
+    compoundVariants: [{
+      size: ["default","xs","sm","lg","icon","icon-xs","icon-sm","icon-lg"],
+      class: "tw:inline-flex tw:shrink-0 tw:items-center tw:justify-center tw:gap-2 tw:rounded-md tw:text-sm tw:font-medium tw:whitespace-nowrap tw:[&_svg:not([class*=size-])]:size-4",
+    }],
     defaultVariants: {
       variant: "default",
       size: "default",
@@ -56,7 +61,7 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      className={variant==="embedded" ? cn("tw:focus-visible:ring-2 tw:focus-visible:ring-ring",className) : cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     />
   )

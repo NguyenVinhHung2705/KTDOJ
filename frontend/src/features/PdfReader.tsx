@@ -1,3 +1,4 @@
+import { Progress } from '@/components/ui/progress'
 import {Button as UiButton} from '@/components/ui/button'
 import {Input as UiInput} from '@/components/ui/input'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
@@ -85,11 +86,11 @@ function Contents({items, current, seen, jump}:ContentsProps) {
       const expanded = !folded.includes(item.id)
       return <li key={item.id}>
         <div className="pdf-entry" data-active={item.id===current}>
-          {item.children.length>0 && <UiButton variant="embedded" size="embedded" aria-label={(expanded?'Thu gọn ':'Mở rộng ')+item.title}
+          {item.children.length>0 && <UiButton variant="ghost" size="fit" aria-label={(expanded?'Thu gọn ':'Mở rộng ')+item.title}
             aria-expanded={expanded} onClick={()=>fold(expanded?[...folded,item.id]:folded.filter(id=>id!==item.id))}>
             {expanded?<ChevronDown size={16}/>:<ChevronRight size={16}/>}
           </UiButton>}
-          <UiButton variant="embedded" size="embedded" className="pdf-chapter" aria-current={item.id===current?'location':undefined}
+          <UiButton variant="ghost" size="fit" className="pdf-chapter" aria-current={item.id===current?'location':undefined}
             onClick={()=>jump(item.page,item.id)}>
             <span>{item.title}</span>
             <small>{seen.includes(item.page)&&<Check size={13}/>}tr. {item.page}</small>
@@ -136,13 +137,13 @@ function Thumbnails({pdf,page,seen,jump}:{
   const last = Math.min(first+batch-1,pdf.numPages)
   return <>
     {pdf.numPages>batch && <div className="pdf-groups">
-      <UiButton variant="embedded" size="embedded" aria-label="Nhóm trang trước" disabled={first===1} onClick={()=>setFirst(first-batch)}><ChevronLeft size={16}/></UiButton>
+      <UiButton variant="ghost" size="fit" aria-label="Nhóm trang trước" disabled={first===1} onClick={()=>setFirst(first-batch)}><ChevronLeft size={16}/></UiButton>
       <span>Trang {first}{first!==last && ' – '+last}</span>
-      <UiButton variant="embedded" size="embedded" aria-label="Nhóm trang sau" disabled={last===pdf.numPages} onClick={()=>setFirst(first+batch)}><ChevronRight size={16}/></UiButton>
+      <UiButton variant="ghost" size="fit" aria-label="Nhóm trang sau" disabled={last===pdf.numPages} onClick={()=>setFirst(first+batch)}><ChevronRight size={16}/></UiButton>
     </div>}
     <div className="pdf-previews">
       {Array.from({length:last-first+1},(_,i)=>first+i).map(n=>
-        <UiButton variant="embedded" size="embedded" key={n} aria-current={page===n?'page':undefined} onClick={()=>jump(n)}>
+        <UiButton variant="ghost" size="fit" key={n} aria-current={page===n?'page':undefined} onClick={()=>jump(n)}>
           <span><Thumbnail pdf={pdf} page={n}/></span>
           <small>Trang {n}{seen.includes(n)&&<Check size={14}/>}</small>
         </UiButton>)}
@@ -376,15 +377,15 @@ export default function PdfReader({file,pdf,close,download}:ReaderProps) {
       <aside ref={menu} className="pdf-sidebar" aria-label="Thông tin tài liệu">
         <div className="pdf-info">
           <div className="pdf-top">
-            <UiButton variant="embedded" size="embedded" onClick={close}><ArrowLeft size={16}/>Chia sẻ kiến thức</UiButton>
-            {narrow?<UiButton variant="embedded" size="embedded" aria-label="Đóng mục lục" onClick={()=>showSidebar(false)}><X size={18}/></UiButton>
+            <UiButton variant="ghost" size="fit" onClick={close}><ArrowLeft size={16}/>Chia sẻ kiến thức</UiButton>
+            {narrow?<UiButton variant="ghost" size="fit" aria-label="Đóng mục lục" onClick={()=>showSidebar(false)}><X size={18}/></UiButton>
               :<span><FileText size={13}/>PDF</span>}
           </div>
           <h2 title={file.title}>{file.title}</h2>
           <div className="pdf-author"><GraduationCap size={17}/>{file.author}</div>
           <div className="pdf-progress">
             <span>Đã xem {reading.seen.length}/{pdf.numPages} trang</span><strong>{progress}</strong>
-            <progress aria-label="Tiến độ đọc" max={pdf.numPages} value={reading.seen.length}/>
+            <Progress aria-label="Tiến độ đọc" max={pdf.numPages} value={reading.seen.length}/>
           </div>
         </div>
         <h3>{outline?.length?'Mục lục':'Các trang'}</h3>
@@ -397,38 +398,38 @@ export default function PdfReader({file,pdf,close,download}:ReaderProps) {
     </>}
     <div className="pdf-workspace" inert={sidebar&&narrow}>
       <div className="pdf-toolbar">
-        <UiButton variant="embedded" size="embedded" ref={opener} className="pdf-action" aria-label={sidebar?'Ẩn mục lục':'Hiện mục lục'}
+        <UiButton variant="ghost" size="fit" ref={opener} className="pdf-action" aria-label={sidebar?'Ẩn mục lục':'Hiện mục lục'}
           title={sidebar?'Ẩn mục lục':'Hiện mục lục'} aria-expanded={sidebar} onClick={()=>showSidebar(!sidebar)}>
           {sidebar?<PanelLeftClose size={18}/>:<PanelLeftOpen size={18}/>}
         </UiButton>
         <strong title={file.filename}>{active?.title || file.title}</strong>
         <div className="pdf-pages" role="group" aria-label="Chuyển trang">
-          <UiButton variant="embedded" size="embedded" aria-label="Trang trước" title="Trang trước (←)" disabled={page===1}
+          <UiButton variant="ghost" size="fit" aria-label="Trang trước" title="Trang trước (←)" disabled={page===1}
             onClick={()=>jump(page-1)}><ChevronLeft size={18}/></UiButton>
           <UiInput key={page} aria-label="Số trang" type="number" inputMode="numeric" min={1} max={pdf.numPages} defaultValue={page}
             onFocus={e=>e.currentTarget.select()} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}
             onBlur={e=>{jump(e.target.valueAsNumber);e.target.value=String(page)}}/>
           <span aria-live="polite" aria-label={'Trang '+page+' trên '+pdf.numPages}>/ {pdf.numPages}</span>
-          <UiButton variant="embedded" size="embedded" aria-label="Trang sau" title="Trang sau (→)" disabled={page===pdf.numPages}
+          <UiButton variant="ghost" size="fit" aria-label="Trang sau" title="Trang sau (→)" disabled={page===pdf.numPages}
             onClick={()=>jump(page+1)}><ChevronRight size={18}/></UiButton>
         </div>
-        <UiButton variant="embedded" size="embedded" className="pdf-large" aria-label="Đọc lớn" aria-pressed={canSplit && large} disabled={!canSplit}
+        <UiButton variant="option" size="fit" className="pdf-large" aria-label="Đọc lớn" aria-pressed={canSplit && large} disabled={!canSplit}
           title={!canSplit?'Cần màn hình đủ rộng và trang dọc có khoảng trống ở giữa.':
             large?'Đang đọc từ trái sang phải. Nhấn để xem nguyên trang.':'Đọc lớn từ trái sang phải'}
           onClick={toggleLarge}><Columns2 size={16}/><span>Đọc lớn</span></UiButton>
         <div className="pdf-zoom">
-          <UiButton variant="embedded" size="embedded" aria-label="Thu nhỏ" disabled={zoom<=50} onClick={()=>setZoom(zoom-25)}><Minus size={16}/></UiButton>
-          <UiButton variant="embedded" size="embedded" onClick={()=>setZoom(100)} aria-label="Vừa khung" title="Vừa khung">
+          <UiButton variant="ghost" size="fit" aria-label="Thu nhỏ" disabled={zoom<=50} onClick={()=>setZoom(zoom-25)}><Minus size={16}/></UiButton>
+          <UiButton variant="ghost" size="fit" onClick={()=>setZoom(100)} aria-label="Vừa khung" title="Vừa khung">
             {zoom===100?'Vừa khung':<><Scan size={14}/><span>{zoom}%</span></>}
           </UiButton>
-          <UiButton variant="embedded" size="embedded" aria-label="Phóng to" disabled={zoom>=350} onClick={()=>setZoom(zoom+25)}><Plus size={16}/></UiButton>
+          <UiButton variant="ghost" size="fit" aria-label="Phóng to" disabled={zoom>=350} onClick={()=>setZoom(zoom+25)}><Plus size={16}/></UiButton>
         </div>
         <UiButton variant="outline" size="default" className="btn" onClick={()=>void toggleFullscreen()} aria-label={fullscreen?'Thoát toàn màn hình':'Toàn màn hình'}
           title={fullscreen?'Thoát toàn màn hình':'Toàn màn hình'}>
           {fullscreen?<Minimize size={16}/>:<Maximize size={16}/>}<span>{fullscreen?'Thu gọn':'Toàn màn hình'}</span>
         </UiButton>
         {download}
-        <UiButton variant="embedded" size="embedded" className="pdf-action" aria-label="Đóng tài liệu" title="Đóng tài liệu" onClick={close}><X size={19}/></UiButton>
+        <UiButton variant="ghost" size="fit" className="pdf-action" aria-label="Đóng tài liệu" title="Đóng tài liệu" onClick={close}><X size={19}/></UiButton>
       </div>
       <div className="pdf-view">
         <PageView pdf={pdf} page={page} zoom={zoom} large={large} onRead={markRead}/>

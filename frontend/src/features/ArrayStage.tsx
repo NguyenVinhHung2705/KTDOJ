@@ -178,19 +178,19 @@ export default function ArrayStage({ type, steps, at }: Props) {
   return <div className="karr" data-chart={chart}>
     <div className="karr-tools">
       <div className="karr-modes" role="group" aria-label="Kiểu hiển thị mảng">
-        <UiButton variant="embedded" size="embedded" type="button" aria-pressed={chart} onClick={() => setChart(true)}>
+        <UiButton variant="option" size="fit" type="button" aria-pressed={chart} onClick={() => setChart(true)}>
           <ChartColumn /> Cột và ô
         </UiButton>
-        <UiButton variant="embedded" size="embedded" type="button" aria-pressed={!chart} onClick={() => setChart(false)}>
+        <UiButton variant="option" size="fit" type="button" aria-pressed={!chart} onClick={() => setChart(false)}>
           <Columns3 /> Chỉ ô
         </UiButton>
       </div>
       {(edges.left || edges.right) && <div className="karr-scroll">
-        <UiButton variant="embedded" size="embedded" type="button" disabled={!edges.left} aria-label="Cuộn mảng sang trái" onClick={() => page(-1)}><ChevronLeft /></UiButton>
-        <UiButton variant="embedded" size="embedded" type="button" disabled={!edges.right} aria-label="Cuộn mảng sang phải" onClick={() => page(1)}><ChevronRight /></UiButton>
+        <UiButton variant="ghost" size="fit" type="button" disabled={!edges.left} aria-label="Cuộn mảng sang trái" onClick={() => page(-1)}><ChevronLeft /></UiButton>
+        <UiButton variant="ghost" size="fit" type="button" disabled={!edges.right} aria-label="Cuộn mảng sang phải" onClick={() => page(1)}><ChevronRight /></UiButton>
       </div>}
       <div className="karr-info">
-        {pinned ? <UiButton variant="embedded" size="embedded" type="button" title="Bỏ ghim ô" onClick={() => setPin(null)}>
+        {pinned ? <UiButton variant="ghost" size="fit" type="button" title="Bỏ ghim ô" onClick={() => setPin(null)}>
           a[{pin}] = {pinned.value} · {names[pinned.state]} <X />
         </UiButton> : info || <span><MousePointer2 size={14} /> Chọn ô để theo dõi giá trị</span>}
       </div>
@@ -211,7 +211,7 @@ export default function ArrayStage({ type, steps, at }: Props) {
           </div>
           {cells.map(({ value, state, pointer }, i) => {
             const label = `a[${i}] = ${value} · ${names[state]}${pointer ? ' · ' + pointer : ''}`
-            return <UiButton variant="embedded" size="embedded" type="button" key={i} className="karr-index" data-state={state}
+            return <UiButton variant="option" size="fit" type="button" key={i} className="karr-index" data-state={state}
               aria-label={label} aria-pressed={pin === i} title={label}
               onKeyDown={e => navigate(e, i)} onClick={() => setPin(pin === i ? null : i)}>
               <span className="karr-number">{i}</span>

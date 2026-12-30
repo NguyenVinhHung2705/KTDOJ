@@ -1,3 +1,4 @@
+import { Checkbox } from '@/components/ui/checkbox'
 import {Modal} from '@/components/Modal'
 import {Input as UiInput} from '@/components/ui/input'
 import {Button as UiButton} from '@/components/ui/button'
@@ -28,7 +29,7 @@ const initial:Config = { published:false, title:'', rules:'', format:'ICPC', dur
 export const timeVN = (value:string) => new Date(value).toLocaleString('vi-VN',
   { timeZone:'Asia/Ho_Chi_Minh', dateStyle:'short', timeStyle:'short' })
 const inputTime = (ms:number) => new Date(ms + 7*3600000).toISOString().slice(0,16)
-const back = <a className="btn" href="#/contests">Lịch thi</a>
+const back = <UiButton asChild variant="outline"><a className="btn" href="#/contests">Lịch thi</a></UiButton>
 
 export function RoomControls({id,controls,upcoming,ownEntry,reload}:{
   id:number; controls:Controls; upcoming:boolean; ownEntry?:number; reload:()=>void
@@ -58,7 +59,7 @@ export function RoomControls({id,controls,upcoming,ownEntry,reload}:{
   return <section className="card stack">
     <div className="row between">
       <h2 className="row"><LockKeyhole/>Quản lý phòng</h2>
-      {upcoming && <a className="btn" href={'#/contests/'+id+'/edit'}>Chỉnh sửa cuộc thi</a>}
+      {upcoming && <UiButton asChild variant="outline"><a className="btn" href={'#/contests/'+id+'/edit'}>Chỉnh sửa cuộc thi</a></UiButton>}
     </div>
     {controls.url && <>
       <div className="row ct-inline">
@@ -105,7 +106,7 @@ function MyRooms() {
   const { data, error, reload } = useApi<{items:Listing[]}>('contests/mine', 15000)
   return <>
     <div className="page-head"><h1>Cuộc thi của tôi</h1><div className="row">{back}
-      <a className="btn primary" href="#/contests/new"><Plus/>Tạo cuộc thi</a></div></div>
+      <UiButton asChild variant="default"><a className="btn primary" href="#/contests/new"><Plus/>Tạo cuộc thi</a></UiButton></div></div>
     {(error||!data)&&<Pending error={error} retry={reload} label="Đang tải cuộc thi…"/>}
     {data && !data.items.length && <div className="card empty">Bạn chưa tạo hoặc tham gia cuộc thi riêng tư nào.</div>}
     {data?.items.map(r => <article className="card row between" key={r.id}>
@@ -115,8 +116,8 @@ function MyRooms() {
         <h2>{r.title}</h2>
         {r.status!=='draft' && <small>{timeVN(r.start)} – {timeVN(r.end)} (GMT+7) · {r.joined} thí sinh</small>}
       </div>
-      <a className="btn" href={'#/contests/'+r.id+(r.status==='draft'?'/edit':'')}>
-        {r.status==='draft'?'Tiếp tục soạn':'Mở phòng'}</a>
+      <UiButton asChild variant="outline"><a className="btn" href={'#/contests/'+r.id+(r.status==='draft'?'/edit':'')}>
+        {r.status==='draft'?'Tiếp tục soạn':'Mở phòng'}</a></UiButton>
     </article>)}
   </>
 }
@@ -150,7 +151,7 @@ function Invitation({token}:{token:string}) {
       <p className="muted">Tất cả thí sinh kết thúc cùng giờ. Nếu vào muộn, bạn chỉ còn thời gian thi còn lại.</p>
     </>}
     <div className="row">{room && (room.joined || room.owner
-      ? <a className="btn primary" href={'#/contests/'+room.id}>Vào phòng</a>
+      ? <UiButton asChild variant="default"><a className="btn primary" href={'#/contests/'+room.id}>Vào phòng</a></UiButton>
       : <UiButton variant="default" size="default" className="btn primary" disabled={busy} onClick={join}>Tham gia</UiButton>)}{back}</div>
   </section>
 }
@@ -184,8 +185,8 @@ function ProblemPicker({ items, selected, close, apply }:{
       <div className="pc-choices">
         {!visible.length && <div className="empty">Không có bài phù hợp.</div>}
         {visible.map(p=><div className="pc-choice" key={p.id}>
-          <label><input type="checkbox" checked={ids.includes(p.id)} disabled={!ids.includes(p.id)&&ids.length>=26}
-            onChange={e=>select(e.target.checked?[...ids,p.id]:ids.filter(n=>n!==p.id))}/>
+          <label><Checkbox checked={ids.includes(p.id)} disabled={!ids.includes(p.id)&&ids.length>=26}
+            onCheckedChange={checked=>select(checked===true?[...ids,p.id]:ids.filter(n=>n!==p.id))}/>
             <span><b>{p.title}</b><small>{p.code} · {p.topic}</small></span></label>
           <Level level={p.difficulty}/>
           <a href={'#/problem/'+p.code} target="_blank" rel="noreferrer" className="icon" aria-label={'Xem đề '+p.code}><ExternalLink/></a>
@@ -235,7 +236,7 @@ function Editor({items,value}:{items:Problem[];value:Config}) {
   return <>
     <div className="page-head"><div><h1>{value.id?'Chỉnh sửa cuộc thi':'Tạo cuộc thi riêng tư'}</h1>
       <p className="muted">Thi cá nhân · Chỉ tham gia qua liên kết mời · Không tính Rating</p></div>
-      <a className="btn" href="#/contests/mine">Cuộc thi của tôi</a></div>
+      <UiButton asChild variant="outline"><a className="btn" href="#/contests/mine">Cuộc thi của tôi</a></UiButton></div>
     <form className="stack" onSubmit={save} aria-busy={busy}>
       <div className="pc-editor">
         <section className="card stack">
@@ -261,8 +262,8 @@ function Editor({items,value}:{items:Problem[];value:Config}) {
             <option value="IOI">IOI · Điểm tốt nhất từng nhóm test</option>
             <option value="VNOJ">VNOJ · Điểm tốt nhất từng bài</option>
           </UiNativeSelect></label>
-          <label className="row ct-check"><input type="checkbox" checked={form.participate}
-            onChange={e=>update({participate:e.target.checked})}/>Tôi cũng tham gia thi</label>
+          <label className="row ct-check"><Checkbox checked={form.participate}
+            onCheckedChange={checked=>update({participate:checked===true})}/>Tôi cũng tham gia thi</label>
           <small>{form.participate?'Điểm của bạn sẽ có trong bảng xếp hạng.':'Bạn chỉ tổ chức và theo dõi cuộc thi.'}</small>
         </section>
         <section className="card stack">
@@ -293,7 +294,7 @@ function Editor({items,value}:{items:Problem[];value:Config}) {
       </div>
       {error && <div role="alert" className="error">{error}</div>}
       <div className="row between">
-        <a className="btn" href="#/contests/mine">Hủy</a>
+        <UiButton asChild variant="outline"><a className="btn" href="#/contests/mine">Hủy</a></UiButton>
         <div className="row">
           {!value.published && <UiButton variant="outline" size="default" disabled={busy} className="btn" type="submit" value="draft">Lưu nháp</UiButton>}
           <UiButton variant="default" size="default" disabled={busy} className="btn primary" type="submit" value="publish">

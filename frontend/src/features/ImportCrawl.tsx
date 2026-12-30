@@ -1,3 +1,6 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Progress } from '@/components/ui/progress'
+import { Checkbox } from '@/components/ui/checkbox'
 import {Button as UiButton} from '@/components/ui/button'
 import {Input as UiInput} from '@/components/ui/input'
 import {Textarea as UiTextarea} from '@/components/ui/textarea'
@@ -55,45 +58,50 @@ export default function ImportCrawl({aiReady,aiNotice,batch,select,children,sour
   }
   return <section className="card stack imp-approve">
     <div className="imp-top"><h2>Nhập đề tự động</h2>
-      <a className="btn" href="#/manage/administration.autosource"><Settings2 size={16}/>Cấu hình nguồn</a>
+      <UiButton asChild variant="outline"><a className="btn" href="#/manage/administration.autosource"><Settings2 size={16}/>Cấu hình nguồn</a></UiButton>
     </div>
-    <div className="imp-top">
-      <div className="imp-modes">
-        <UiButton variant="embedded" size="embedded" aria-pressed={mode==='scan'} onClick={()=>changeMode('scan')}>Quét VNOJ</UiButton>
-        <UiButton variant="embedded" size="embedded" aria-pressed={mode==='urls'} onClick={()=>changeMode('urls')}>Dán URL bài</UiButton>
-      </div>{mode==='scan'&&children}
-    </div>
-    <form className="stack" onSubmit={start} onKeyDown={e=>{
-      if(e.key==='Enter'&&e.target instanceof HTMLInputElement)e.preventDefault()
-    }}>
-      {mode==='scan'?<>
-      <div className="imp-grid imp-meta">
-        <label className="field">Trang bắt đầu<UiInput name="start" type="number" min={1} max={10000} defaultValue={1} required/></label>
-        <label className="field">Số trang (1–20)<UiInput name="pages" type="number" min={1} max={20} defaultValue={1} required/></label>
-        <label className="field">Bài mới tối đa (1–250)<UiInput name="limit" type="number" min={1} max={250} value={limit||''} onChange={e=>setLimit(Number(e.target.value))} required/></label>
+    <Tabs className="stack" value={mode} onValueChange={value=>changeMode(value==='scan'?'scan':'urls')}>
+      <div className="imp-top">
+        <TabsList aria-label="Nguồn nhập đề">
+          <TabsTrigger value="scan">Quét VNOJ</TabsTrigger>
+          <TabsTrigger value="urls">Dán URL bài</TabsTrigger>
+        </TabsList>
+        {mode==='scan'&&children}
       </div>
-      <div className="stack">
-        <label className="imp-check"><input name="editorials" type="checkbox" defaultChecked/>Chỉ lấy bài có dấu xanh ở cột Lời giải</label>
-      </div>
-      </>:<label className="field">URL bài tập · mỗi dòng một bài, tối đa 50
-        <UiTextarea rows={4} value={urls} onChange={e=>edit(e.target.value)} placeholder="https://oj.vnoi.info/problem/vsteps"/>
-        <small>VNOJ · Codeforces · CSES · Library Checker · ICPC Nhật Bản</small>
-      </label>}
-      <div className="imp-auto-summary">
-        <div><b>Biên tập → Sinh test → Chấm đối chiếu → Công khai</b>
-        <small>Chỉ đăng bài đạt kiểm chứng. Các bài còn lại chuyển sang chờ duyệt.</small>
-        <small>Tối đa 4 yêu cầu AI mỗi bài · {(mode==='scan'?limit:targets.length)*4} yêu cầu mỗi đợt. Có thể phát sinh phí.</small></div>
-        <UiButton variant="default" size="default" type="submit" name="automatic" className="btn primary" disabled={busy||!canAuto}><Play size={16}/>Nhập đề tự động</UiButton>
-      </div>
-      {(!aiReady||aiNotice)?<div className="notice">{aiNotice||'Cần cấu hình dịch vụ AI trước khi chạy tự động.'}</div>:
-        (!sources.length||mode==='scan'&&!sources.includes('vnoj'))&&<div className="notice">Mở Cấu hình nguồn để cấp quyền nhập, gửi AI và công khai bài.</div>}
-      {mode==='scan'&&<details><summary>Thu thập để duyệt thủ công</summary>
-        <div className="imp-top">
-          <label className="imp-check"><input type="checkbox" checked={ai&&aiReady} disabled={!aiReady} onChange={e=>enable(e.target.checked)}/>Gửi AI biên tập trước khi duyệt</label>
-          <UiButton variant="outline" size="default" className="btn" disabled={busy}><DownloadCloud size={17}/>Chỉ thu thập</UiButton>
-        </div>
-      </details>}
-    </form>
+      <TabsContent value={mode} asChild>
+        <form className="stack" onSubmit={start} onKeyDown={e=>{
+          if(e.key==='Enter'&&e.target instanceof HTMLInputElement)e.preventDefault()
+        }}>
+          {mode==='scan'?<>
+          <div className="imp-grid imp-meta">
+            <label className="field">Trang bắt đầu<UiInput name="start" type="number" min={1} max={10000} defaultValue={1} required/></label>
+            <label className="field">Số trang (1–20)<UiInput name="pages" type="number" min={1} max={20} defaultValue={1} required/></label>
+            <label className="field">Bài mới tối đa (1–250)<UiInput name="limit" type="number" min={1} max={250} value={limit||''} onChange={e=>setLimit(Number(e.target.value))} required/></label>
+          </div>
+          <div className="stack">
+            <label className="imp-check"><Checkbox name="editorials" defaultChecked/>Chỉ lấy bài có dấu xanh ở cột Lời giải</label>
+          </div>
+          </>:<label className="field">URL bài tập · mỗi dòng một bài, tối đa 50
+            <UiTextarea rows={4} value={urls} onChange={e=>edit(e.target.value)} placeholder="https://oj.vnoi.info/problem/vsteps"/>
+            <small>VNOJ · Codeforces · CSES · Library Checker · ICPC Nhật Bản</small>
+          </label>}
+          <div className="imp-auto-summary">
+            <div><b>Biên tập → Sinh test → Chấm đối chiếu → Công khai</b>
+            <small>Chỉ đăng bài đạt kiểm chứng. Các bài còn lại chuyển sang chờ duyệt.</small>
+            <small>Tối đa 4 yêu cầu AI mỗi bài · {(mode==='scan'?limit:targets.length)*4} yêu cầu mỗi đợt. Có thể phát sinh phí.</small></div>
+            <UiButton variant="default" size="default" type="submit" name="automatic" className="btn primary" disabled={busy||!canAuto}><Play size={16}/>Nhập đề tự động</UiButton>
+          </div>
+          {(!aiReady||aiNotice)?<div className="notice">{aiNotice||'Cần cấu hình dịch vụ AI trước khi chạy tự động.'}</div>:
+            (!sources.length||mode==='scan'&&!sources.includes('vnoj'))&&<div className="notice">Mở Cấu hình nguồn để cấp quyền nhập, gửi AI và công khai bài.</div>}
+          {mode==='scan'&&<details><summary>Thu thập để duyệt thủ công</summary>
+            <div className="imp-top">
+              <label className="imp-check"><Checkbox checked={ai&&aiReady} disabled={!aiReady} onCheckedChange={checked=>enable(checked===true)}/>Gửi AI biên tập trước khi duyệt</label>
+              <UiButton variant="outline" size="default" className="btn" disabled={busy}><DownloadCloud size={17}/>Chỉ thu thập</UiButton>
+            </div>
+          </details>}
+        </form>
+      </TabsContent>
+    </Tabs>
     {(error||problem)&&<div className="error" role="alert">{problem||error}</div>}
     {notice&&<div className="notice" role="status">{notice}</div>}
     {job&&<div className="bubble stack">
@@ -105,7 +113,7 @@ export default function ImportCrawl({aiReady,aiNotice,batch,select,children,sour
         </label>
         <b>{job.state==='cancelled'?'Đã dừng':job.state==='failed'?'Lỗi lấy danh sách':scanning?'Đang lấy danh sách':job.active?'Đang xử lý đề':'Đã xử lý xong'}</b>
       </div>
-      {job.total>0&&<progress aria-label="Tiến độ xử lý" value={job.total-job.active} max={job.total}/>}
+      {job.total>0&&<Progress aria-label="Tiến độ xử lý" value={job.total-job.active} max={job.total}/>}
       <div className="row">{job.mode==='scan'&&<span>Đã quét {job.scanned}/{job.pages} trang</span>}
         <span>{job.total}/{job.limit} bài</span><span>Bỏ qua {job.skipped}</span>
         <b>Đã đăng {job.counts.published??0}</b>

@@ -6,6 +6,7 @@ import { Switch as SwitchPrimitive } from "radix-ui"
 
 function Switch({
   className,
+  children,
   size = "default",
   ...props
 }: React.ComponentProps<typeof SwitchPrimitive.Root> & {
@@ -26,7 +27,7 @@ function Switch({
         className={cn(
           "tw:pointer-events-none tw:block tw:rounded-full tw:bg-background tw:ring-0 tw:transition-transform tw:group-data-[size=default]/switch:size-4 tw:group-data-[size=sm]/switch:size-3 tw:data-[state=checked]:translate-x-[calc(100%-2px)] tw:data-[state=unchecked]:translate-x-0 tw:dark:data-[state=checked]:bg-primary-foreground tw:dark:data-[state=unchecked]:bg-foreground"
         )}
-      />
+      >{children}</SwitchPrimitive.Thumb>
     </SwitchPrimitive.Root>
   )
 }

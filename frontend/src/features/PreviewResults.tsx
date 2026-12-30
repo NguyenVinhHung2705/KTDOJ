@@ -1,3 +1,4 @@
+import { Badge as UiBadge } from '@/components/ui/badge'
 import {Button as UiButton} from '@/components/ui/button'
 import {useEffect, useRef, useState} from 'react'
 import {Check, CircleAlert, Play, Square, Terminal} from 'lucide-react'
@@ -121,7 +122,7 @@ export function PreviewResults({preview,cases,current,language,source,choose,edi
     {multi&&<>
       <div className="tc-toolbar">
         <TestStrip selected={test.id}>
-          {attempts.map((a,i)=><UiButton variant="embedded" size="embedded" key={a.test.id} aria-pressed={i===index} data-match={matches(a)}
+          {attempts.map((a,i)=><UiButton variant="option" size="fit" key={a.test.id} aria-pressed={i===index} data-match={matches(a)}
             onClick={()=>{
               select(i)
               const currentIndex=cases.findIndex(c=>c.id===a.test.id)
@@ -147,8 +148,8 @@ export function PreviewResults({preview,cases,current,language,source,choose,edi
       <div className="row"><small>{code.language}</small>
         {data.seconds!=null&&<small>{data.seconds.toFixed(3)} s</small>}
         {data.memory!=null&&<small>{data.memory} KiB</small>}
-        {match!==undefined&&<span className={'badge '+(match?'level0':'level1')}>
-          {match?<Check size={13}/>:<CircleAlert size={13}/>}{match?'Khớp':'Khác'} {test.sample?'đáp án mẫu':'kỳ vọng'}</span>}
+        {match!==undefined&&<UiBadge variant="ghost" className={'badge '+(match?'level0':'level1')}>
+          {match?<Check size={13}/>:<CircleAlert size={13}/>}{match?'Khớp':'Khác'} {test.sample?'đáp án mẫu':'kỳ vọng'}</UiBadge>}
       </div>
       <div className="sd-outputs">
         <div><small>{data.verdict==='RUN'?'Đầu ra':'Phản hồi máy chấm'}</small><pre>{data.output||'(Không có dữ liệu ra)'}</pre></div>

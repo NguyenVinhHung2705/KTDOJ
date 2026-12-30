@@ -75,10 +75,7 @@
 }
 .vz-progress { font-variant-numeric: tabular-nums; font-size: 13px; gap: 14px; }
 .vz-progress strong { white-space: nowrap; }
-.vz-progress input[type=range] {
-  flex: 1; height: 26px; margin: 0; padding: 0; accent-color: var(--brand); cursor: pointer;
-  border: none; background: transparent; box-shadow: none;
-}
+.vz-progress [data-slot=slider] {flex:1;min-width:0}
 .vz-tools { flex-wrap: wrap; gap: 7px; margin-top: 10px; justify-content: center; }
 .vz-tools select { width: auto; font-size: 13px; min-height: 40px; padding: 6px 9px; }
 .vz-lab .vz-icon { width: 40px; padding: 0; }

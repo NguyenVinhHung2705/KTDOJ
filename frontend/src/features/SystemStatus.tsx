@@ -20,7 +20,7 @@ export function SystemStatus() {
   return (
     <footer>
       <p role="status" className={status}>{messages[status]}</p>
-      <UiButton variant="embedded" size="embedded" disabled={status === 'checking'} onClick={() => setStatus('checking')}>
+      <UiButton variant="outline" size="sm" disabled={status === 'checking'} onClick={() => setStatus('checking')}>
         Kiểm tra lại
       </UiButton>
     </footer>

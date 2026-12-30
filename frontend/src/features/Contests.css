@@ -58,7 +58,6 @@
 .ct-root .ct-rules p, .ct-root .ct-message p, .ct-rules form { margin-top: 8px; }
 .ct-text { white-space: pre-wrap; }
 .ct-root .ct-check { cursor: pointer; flex-wrap: nowrap; }
-.ct-check input[type="checkbox"] { width: 17px; height: 17px; flex: none; accent-color: var(--brand); }
 .ct-columns { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); align-items: start; }
 .ct-line, .ct-inline { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
 .ct-line + .ct-line, .ct-message + .ct-message { border-top: 1px solid var(--line); padding-top: 15px; }

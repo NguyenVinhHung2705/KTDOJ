@@ -1,3 +1,5 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Checkbox } from '@/components/ui/checkbox'
 import {Badge as UiBadge} from '@/components/ui/badge'
 import {Button as UiButton} from '@/components/ui/button'
 import {Textarea as UiTextarea} from '@/components/ui/textarea'
@@ -70,7 +72,7 @@ function VnojPages({page,more}:{page?:number;more?:boolean}){
 }
 const fields=[['statement','Đề bài'],['input_format','Dữ liệu vào'],['output_format','Dữ liệu ra']]
 const label=(t:Info)=>t.url.startsWith(editorialList)?'VNOJ có lời giải · Trang '+t.external_id.split('-')[1]:sources[t.provider]+' · '+t.external_id
-const status=(t:Info)=><span className={'badge '+(t.state==='failed'||t.state==='duplicate'?'level2':t.verdict==='AC'?'level0':'')}>{states[t.state]}</span>
+const status=(t:Info)=><UiBadge variant="ghost" className={'badge '+(t.state==='failed'||t.state==='duplicate'?'level2':t.verdict==='AC'?'level0':'')}>{states[t.state]}</UiBadge>
 
 function Preview({value,compact=false}:{value:any;compact?:boolean}) {
   return <div className="stack"><h3>{value.title}</h3>
@@ -164,18 +166,23 @@ function Review({task,list,send,busy,admin}:{task:Task;list:List;send:(action:st
           <label key={k} className="field">{name}<UiInput {...bind(k)}/></label>)}
       </div>
     </div>
-    <div className="card stack">
-      <div className="imp-top"><h2>Bản tiếng Việt</h2><div className="row">
-        {Object.entries({edit:'Soạn thảo',compare:'Đối chiếu',preview:'Xem trước'}).map(([k,name])=>
-          <UiButton variant="embedded" size="embedded" key={k} className={'btn '+(tab===k?'primary':'')} onClick={()=>select(k)}>{name}</UiButton>)}</div></div>
-      <div className={tab==='compare'?'imp-grid':''}>
-        {tab==='compare'&&<Preview value={src} compact={task.provider==='vnoj'}/>}
-        {tab==='preview'?<Preview value={p}/>:<div className="stack">
-          <label className="field">Tên bài<UiInput {...bind('title')} maxLength={180}/></label>
-          {fields.map(([k,name])=><label key={k} className="field">{name}<UiTextarea {...bind(k)} rows={k==='statement'?8:3}/></label>)}
-        </div>}
+    <Tabs value={tab} onValueChange={select} className="card stack">
+      <div className="imp-top"><h2>Bản tiếng Việt</h2>
+        <TabsList aria-label="Bản tiếng Việt">
+          {Object.entries({edit:'Soạn thảo',compare:'Đối chiếu',preview:'Xem trước'}).map(([key,name])=>
+            <TabsTrigger key={key} value={key}>{name}</TabsTrigger>)}
+        </TabsList>
       </div>
-    </div>
+      <TabsContent value={tab} asChild>
+        <div className={tab==='compare'?'imp-grid':''}>
+          {tab==='compare'&&<Preview value={src} compact={task.provider==='vnoj'}/>}
+          {tab==='preview'?<Preview value={p}/>:<div className="stack">
+            <label className="field">Tên bài<UiInput {...bind('title')} maxLength={180}/></label>
+            {fields.map(([k,name])=><label key={k} className="field">{name}<UiTextarea {...bind(k)} rows={k==='statement'?8:3}/></label>)}
+          </div>}
+        </div>
+      </TabsContent>
+    </Tabs>
     <div className="card stack">
       <label className="field">Hướng dẫn giải cho người học sau khi công khai<UiTextarea {...bind('solution')} rows={6} maxLength={30000}/></label>
       <div className="imp-top"><h2>Bộ test ({task.tests.length}/100)</h2>
@@ -193,15 +200,15 @@ function Review({task,list,send,busy,admin}:{task:Task;list:List;send:(action:st
         <div className="imp-filters"><UiNativeSelect inline aria-label="Chọn test" value={index} onChange={e=>show(+e.target.value)}>
           {task.tests.map((t,i)=><option value={i} key={i}>#{i+1} · {origins[t.origin]}{t.sample?' · mẫu':''} · {t.size} B{remove.includes(i)?' · sẽ bỏ':''}</option>)}
         </UiNativeSelect>
-        {task.tests[index].origin!=='official'&&<label className="imp-check"><input type="checkbox" checked={remove.includes(index)}
-          onChange={e=>{mark(e.target.checked?[...remove,index]:remove.filter(i=>i!==index));confirm(false)}}/>Bỏ test này khi lưu</label>}</div>
+        {task.tests[index].origin!=='official'&&<label className="imp-check"><Checkbox checked={remove.includes(index)}
+          onCheckedChange={checked=>{mark(checked===true?[...remove,index]:remove.filter(i=>i!==index));confirm(false)}}/>Bỏ test này khi lưu</label>}</div>
         <CaseView task={task} index={index}/>
       </>}
       <details><summary>Thêm test</summary>
         <label className="field">Danh sách JSON<UiTextarea className="imp-code" rows={4} value={pairs} onChange={e=>{change(e.target.value);confirm(false)}}
           placeholder={'[{"input":"2 3\\n","output":"5\\n","sample":false}]'}/></label>
         <label className="field">Hoặc bổ sung ngay từ gói Polygon (ZIP ≤ 272 MiB)
-          <input type="file" accept=".zip" disabled={busy||dirty} onChange={e=>{
+          <UiInput type="file" accept=".zip" disabled={busy||dirty} onChange={e=>{
             const f=e.target.files?.[0]
             if(f){const data=new FormData();data.set('file',f);send('package',data)}
             e.target.value=''
@@ -232,7 +239,7 @@ function Review({task,list,send,busy,admin}:{task:Task;list:List;send:(action:st
       {error&&<div className="error">{error}</div>}
     </div>
     {v.verdict==='AC'&&!dirty&&task.state==='review'&&<div className="card stack imp-approve">
-      <label className="imp-check"><input type="checkbox" checked={confirmed} onChange={e=>confirm(e.target.checked)}/>
+      <label className="imp-check"><Checkbox checked={confirmed} onCheckedChange={checked=>confirm(checked===true)}/>
         Tôi đã kiểm tra quyền sử dụng, nội dung tiếng Việt, công thức, giới hạn và bộ test.</label>
       <div className="row"><UiButton variant="outline" size="default" className="btn" disabled={!confirmed||busy} onClick={()=>send('approve',{confirmed})}>Duyệt và tạo bản nháp</UiButton>
         {admin&&<UiButton variant="default" size="default" className="btn primary" disabled={!confirmed||busy} onClick={()=>send('publish',{confirmed})}>Công khai trên KTDOJ</UiButton>}</div>
@@ -289,21 +296,21 @@ function Detail({id,list,reload,admin}:{id:number;list:List;reload:()=>void;admi
     {!!t.ai_calls&&active.includes(t.state)&&<small>Đã gửi {t.ai_calls}/4 yêu cầu · {t.ai_resume?'Sinh test':'Viết lời giải'}</small>}
     {admin&&t.progress?.stage&&!active.includes(t.state)&&<PrivateReport key={t.id} task={t}/>}
     {t.error&&<div className="error" role="alert">{t.error}</div>}
-    {t.public_code?<a className="btn primary" href={'#/problem/'+t.public_code}>Xem bài trên KTDOJ</a>:
-      t.problem&&<a className="btn primary" href={'#/manage/problems.problem/'+t.problem}>Mở bài #{t.problem} trong quản trị</a>}
+    {t.public_code?<UiButton asChild variant="default"><a className="btn primary" href={'#/problem/'+t.public_code}>Xem bài trên KTDOJ</a></UiButton>:
+      t.problem&&<UiButton asChild variant="default"><a className="btn primary" href={'#/manage/problems.problem/'+t.problem}>Mở bài #{t.problem} trong quản trị</a></UiButton>}
     {active.includes(t.state)&&<div><UiButton variant="outline" size="default" disabled={busy} className="btn" onClick={()=>send('cancel')}>Hủy tác vụ</UiButton></div>}
     {['failed','cancelled'].includes(t.state)&&<div className="card stack">
       <div><UiButton variant="default" size="default" className="btn primary" disabled={busy} onClick={()=>send('retry')}><RefreshCw size={16}/>Thử lại</UiButton></div>
-      {!t.payload.title&&<><label className="field">Bản HTML có quyền sử dụng<input type="file" accept=".html,.htm" onChange={e=>file(e.target.files?.[0])}/></label>
+      {!t.payload.title&&<><label className="field">Bản HTML có quyền sử dụng<UiInput type="file" accept=".html,.htm" onChange={e=>file(e.target.files?.[0])}/></label>
         <div><UiButton variant="outline" size="default" className="btn" disabled={busy||!html} onClick={()=>send('html')}>Đọc HTML</UiButton></div></>}
     </div>}
     {t.state==='links'&&<div className="card stack">
       {rows&&<><div className="imp-top"><h2>Bài có lời giải trên VNOJ</h2><VnojPages page={t.original.page} more={t.original.more}/></div>
-        <label className="imp-check"><input type="checkbox" checked={automatic} onChange={e=>{filterAuto(e.target.checked);choose([])}}/>Chỉ hiện bài có sẵn bộ sinh test KTDOJ</label></>}
+        <label className="imp-check"><Checkbox checked={automatic} onCheckedChange={checked=>{filterAuto(checked===true);choose([])}}/>Chỉ hiện bài có sẵn bộ sinh test KTDOJ</label></>}
       <div className="imp-top"><b>{visible.length} bài</b><UiButton variant="outline" size="default" className="btn" onClick={()=>choose(links.length?[]:visible.slice(0,50))}>{links.length?'Bỏ chọn':'Chọn tối đa 50 bài đầu'}</UiButton></div>
       <div className="imp-scroll">{visible.map(url=><div className="imp-top imp-case" key={url}><label className="imp-check">
-        <input type="checkbox" checked={links.includes(url)} disabled={links.length>=50&&!links.includes(url)}
-          onChange={e=>choose(e.target.checked?[...links,url]:links.filter(u=>u!==url))}/>
+        <Checkbox checked={links.includes(url)} disabled={links.length>=50&&!links.includes(url)}
+          onCheckedChange={checked=>choose(checked===true?[...links,url]:links.filter(u=>u!==url))}/>
         {rows?<span>{rows[url].title} · <small>{url.split('/').pop()}</small></span>:url}</label>
         {rows&&<div className="row"><small>{rows[url].automatic?'Tự sinh và chấm':'Cần bổ sung bộ sinh'}</small>
           <a href={url+'/editorial'} target="_blank" rel="noreferrer">✓ Lời giải</a></div>}</div>)}</div>
@@ -357,7 +364,7 @@ export default function Imports({user,requireLogin,parts}:PageProps){
     <div className="page-head"><h1>Nhập đề và sinh test</h1>
       <div className="row">
         <UiButton variant="outline" size="default" className="btn" onClick={()=>document.getElementById('import-queue')?.focus()}>Đến danh sách bài</UiButton>
-        <a className="btn" href="#/manage">Quản trị</a>
+        <UiButton asChild variant="outline"><a className="btn" href="#/manage">Quản trị</a></UiButton>
       </div>
     </div>
     {user.admin&&list?.ai_settings&&<ImportAISettings settings={list.ai_settings} reload={reload}/>}
@@ -370,7 +377,7 @@ export default function Imports({user,requireLogin,parts}:PageProps){
       <label className="field">URL bài, cuộc thi hoặc danh sách · tối đa 50
         <UiTextarea rows={4} value={urls} onChange={e=>edit(e.target.value)} placeholder={'https://oj.vnoi.info/problem/vsteps\nhttps://cses.fi/problemset/task/1068/\nhttps://codeforces.com/problemset/problem/4/A'}/></label>
       <small>VNOJ · Codeforces · CSES · Library Checker · ICPC Nhật Bản</small>
-      <div className="imp-top"><label className="imp-check"><input type="checkbox" disabled={!list?.ai_ready} checked={ai} onChange={e=>enable(e.target.checked)}/>Gửi đề cho AI dịch, sinh lời giải và test</label>
+      <div className="imp-top"><label className="imp-check"><Checkbox disabled={!list?.ai_ready} checked={ai} onCheckedChange={checked=>enable(checked===true)}/>Gửi đề cho AI dịch, sinh lời giải và test</label>
         <UiButton variant="default" size="default" className="btn primary" disabled={!urls.trim()||busy} onClick={submit}>{busy?'Đang gửi…':'Thêm vào hàng đợi'}</UiButton></div>
       {msg&&<div className="notice" role="status">{msg}</div>}
       {results.map((x,i)=><small key={i}>{x.error||states[x.state]} · {x.id?<a href={'#/imports/'+x.id}>{x.url}</a>:x.url}</small>)}
@@ -396,9 +403,9 @@ export default function Imports({user,requireLogin,parts}:PageProps){
     {batchMsg&&<div className="notice" role="status">{batchMsg}</div>}
     {list&&<><div className="card imp-list">
       {list.items.map(t=><div className="imp-choice" key={t.id} data-selected={ids.includes(t.id)}>
-        {user.admin&&t.selectable&&<input type="checkbox" aria-label={'Chọn '+(t.title||label(t))} checked={ids.includes(t.id)}
+        {user.admin&&t.selectable&&<Checkbox aria-label={'Chọn '+(t.title||label(t))} checked={ids.includes(t.id)}
           disabled={busy||(!ids.includes(t.id)&&ids.length>=50)}
-          onChange={e=>pick(e.target.checked?[...ids,t.id]:ids.filter(i=>i!==t.id))}/>}
+          onCheckedChange={checked=>pick(checked===true?[...ids,t.id]:ids.filter(i=>i!==t.id))}/>}
         <a className="imp-entry" href={'#/imports/'+t.id}>
         <div><b>{t.title||label(t)}</b><small>{t.title&&label(t)+' · '}{dateTime(t.updated)}</small>{t.error&&<small className="imp-failure">{t.error}</small>}
           {t.ai_retry_at?<small>{retryMessage(t)}</small>:t.ai_resume&&t.state==='review'&&<small>Đã lưu lời giải · Có thể sinh tiếp test</small>}</div>

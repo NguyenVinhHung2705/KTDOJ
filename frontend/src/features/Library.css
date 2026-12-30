@@ -16,7 +16,8 @@
 .lib-menu a small{display:block;font-size:var(--caption);color:var(--muted)}
 .lib-menu a:hover{background:var(--brand-faint)}
 .lib-menu [aria-current]{color:var(--brand);background:var(--brand-soft);border-left-color:currentColor}
-.lib-toggle,.lib-mobile{display:none}
+.lib-toggle{display:none}
+@media(min-width:761px){.view-tabs .lib-mobile{display:none}}
 .lib-main{min-width:0;overflow:clip}
 .lib-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .lib-head,.lib-form,.lib-details{padding:14px 20px;border-bottom:1px solid var(--line)}

@@ -1,3 +1,4 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {Button as UiButton} from '@/components/ui/button'
 import {Input as UiInput} from '@/components/ui/input'
 import {NativeSelect as UiNativeSelect} from '@/components/ui/native-select'
@@ -66,7 +67,7 @@ function Identity({p,user,refresh}:{p:ProfileData} & Pick<PageProps,'user'|'refr
       <div className="pf-actions">
         {own?<a href="#/account"><PenLine size={15}/>Chỉnh sửa hồ sơ</a>
         :<a href={submissionUrl(p)}><ClipboardCheck size={16}/>Xem bài nộp</a>}
-        <UiButton variant="embedded" size="embedded" title="Sao chép liên kết hồ sơ" aria-label="Sao chép liên kết hồ sơ" onClick={async()=>{
+        <UiButton variant="ghost" size="icon-sm" title="Sao chép liên kết hồ sơ" aria-label="Sao chép liên kết hồ sơ" onClick={async()=>{
           try{await navigator.clipboard.writeText(url);state('copied')}catch{state('failed')}
         }}>{copy==='copied'?<Check size={17}/>:<Share2 size={17}/>}</UiButton>
       </div>
@@ -164,36 +165,39 @@ function Records({p}:{p:ProfileData}){
   const stamp=(date:string)=><time dateTime={date} title={dateTime(date)}>{relative(date,p.today)}</time>
   const problem=(s:Exercise)=><a href={'#/problem/'+encodeURIComponent(s.code)}>{s.title}</a>
   const empty=(label:string)=><div className="pf-empty"><BookOpen size={20}/>{label}</div>
-  return <section className="pf-card pf-records">
-    <div className="pf-between"><div className="pf-tabs" role="group" aria-label="Hoạt động cá nhân">
-      {tabs.map(([id,title,Icon])=><UiButton variant="embedded" size="embedded" key={id} aria-pressed={tab===id} onClick={()=>choose(id)}>
-        <Icon size={16}/>{title}</UiButton>)}
-    </div><a className="pf-all" href={submissionUrl(p)}>Tất cả bài nộp <ChevronRight size={15}/></a></div>
-    {tab==='rating'?p.history.length?<div className="pf-table"><UiTable embedded>
-      <thead><tr><th>Kỳ thi</th><th>Hạng</th><th>Rating</th><th>Thay đổi</th></tr></thead>
-      <tbody>{p.history.map((event,i)=>{
-        const delta=i?event.rating-p.history[i-1].rating:null
-        return <tr key={event.contest}><td><a href={'#/contests/'+event.contest}>{event.title}</a></td>
-          <td>#{event.rank}</td><td>{event.rating}</td><td>{delta==null?'—':(delta>0?'+':'')+delta}</td></tr>
-      }).reverse()}</tbody></UiTable></div>:empty('Chưa có kỳ thi tính rating.')
-    :tab==='pp'?<>
-      <details><summary>Cách tính điểm luyện tập · {number(p.pp)} PP</summary>
-        <p>Tính tối đa 300 bài có điểm cao nhất. Trọng số mỗi vị trí bằng 98,514% vị trí trước. Mỗi bài đạt AC được cộng 0,05 điểm.</p>
-      </details>
-      {!!p.breakdown.length&&<div className="pf-table"><UiTable embedded><thead><tr><th>Bài tập</th><th>Điểm tốt nhất</th><th>Trọng số</th><th>Đóng góp</th></tr></thead>
-        <tbody>{p.breakdown.map(s=><tr key={s.code}><td>{problem(s)}</td><td>{s.points}</td><td>{s.weight.toFixed(4)}</td><td>{(s.weight*s.points).toFixed(3)}</td></tr>)}</tbody>
-      </UiTable></div>}
-    </>:tab==='comments'?p.comments.length?p.comments.map(c=><div className="pf-record" key={c.id}>
-      <a href={'#/problem/'+encodeURIComponent(c.problem__code)+'?discussion=1'}>{c.problem__title}</a>{stamp(c.created)}
-    </div>):empty('Chưa có bình luận công khai.')
-    :items.length?items.map(s=><div className="pf-record" key={s.id}>
-      {problem(s)}
-      <a className="pf-result" href={'#/submission/'+s.id} title={'Bài nộp #'+s.id}
-        aria-label={'Bài nộp #'+s.id+' · '+s.verdict+' · '+language(s.language)}>
-        {tab==='shared'?<Copy size={14}/>:s.verdict==='AC'?<CircleCheck size={14}/>:s.verdict} <span>{language(s.language)}</span>
-      </a>{stamp(s.created)}
-    </div>):empty(tab==='ac'?'Chưa có bài luyện tập đạt AC.':tab==='trying'?'Không có bài đang làm.':'Chưa có mã nguồn được chia sẻ.')}
-  </section>
+  return <Tabs className="pf-card pf-records view-tabs" value={tab} onValueChange={value=>choose(value as Tab)}>
+    <div className="pf-between">
+      <TabsList className="pf-tabs" aria-label="Hoạt động cá nhân">
+        {tabs.map(([id,title,Icon])=><TabsTrigger key={id} value={id}><Icon size={16}/>{title}</TabsTrigger>)}
+      </TabsList>
+      <a className="pf-all" href={submissionUrl(p)}>Tất cả bài nộp <ChevronRight size={15}/></a></div>
+    <TabsContent value={tab}>
+      {tab==='rating'?p.history.length?<div className="pf-table"><UiTable embedded>
+        <thead><tr><th>Kỳ thi</th><th>Hạng</th><th>Rating</th><th>Thay đổi</th></tr></thead>
+        <tbody>{p.history.map((event,i)=>{
+          const delta=i?event.rating-p.history[i-1].rating:null
+          return <tr key={event.contest}><td><a href={'#/contests/'+event.contest}>{event.title}</a></td>
+            <td>#{event.rank}</td><td>{event.rating}</td><td>{delta==null?'—':(delta>0?'+':'')+delta}</td></tr>
+        }).reverse()}</tbody></UiTable></div>:empty('Chưa có kỳ thi tính rating.')
+      :tab==='pp'?<>
+        <details><summary>Cách tính điểm luyện tập · {number(p.pp)} PP</summary>
+          <p>Tính tối đa 300 bài có điểm cao nhất. Trọng số mỗi vị trí bằng 98,514% vị trí trước. Mỗi bài đạt AC được cộng 0,05 điểm.</p>
+        </details>
+        {!!p.breakdown.length&&<div className="pf-table"><UiTable embedded><thead><tr><th>Bài tập</th><th>Điểm tốt nhất</th><th>Trọng số</th><th>Đóng góp</th></tr></thead>
+          <tbody>{p.breakdown.map(s=><tr key={s.code}><td>{problem(s)}</td><td>{s.points}</td><td>{s.weight.toFixed(4)}</td><td>{(s.weight*s.points).toFixed(3)}</td></tr>)}</tbody>
+        </UiTable></div>}
+      </>:tab==='comments'?p.comments.length?p.comments.map(c=><div className="pf-record" key={c.id}>
+        <a href={'#/problem/'+encodeURIComponent(c.problem__code)+'?discussion=1'}>{c.problem__title}</a>{stamp(c.created)}
+      </div>):empty('Chưa có bình luận công khai.')
+      :items.length?items.map(s=><div className="pf-record" key={s.id}>
+        {problem(s)}
+        <a className="pf-result" href={'#/submission/'+s.id} title={'Bài nộp #'+s.id}
+          aria-label={'Bài nộp #'+s.id+' · '+s.verdict+' · '+language(s.language)}>
+          {tab==='shared'?<Copy size={14}/>:s.verdict==='AC'?<CircleCheck size={14}/>:s.verdict} <span>{language(s.language)}</span>
+        </a>{stamp(s.created)}
+      </div>):empty(tab==='ac'?'Chưa có bài luyện tập đạt AC.':tab==='trying'?'Không có bài đang làm.':'Chưa có mã nguồn được chia sẻ.')}
+    </TabsContent>
+  </Tabs>
 }
 
 export default function Profile({parts,user,refresh}:PageProps){

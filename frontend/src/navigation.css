@@ -10,20 +10,12 @@
 .site-head .topnav a.active {font-weight:600}
 .site-head .topnav .active:after {border-radius:var(--radius-sm) var(--radius-sm) 0 0}
 .site-head .topnav a:focus-visible {outline-offset:-2px}
-.site-head .dropmenu .narrow + a:not(.narrow),.site-head .dropmenu a[href="#/account"] {
-  border-top:1px solid var(--line);border-radius:0;margin-top:var(--space-1)
-}
 .site-head .tools-row {gap:6px}
 .site-head .login-btn {min-height:40px;font-weight:500}
 .site-head .tools-row .register {min-height:39px;padding:7px 15px}
 .site-head .mobile-menu {display:inline-flex;padding:0;justify-content:center;width:38px;border-color:transparent}
 .site-head .mobile-menu:is(:hover,[aria-expanded=true]) {background:var(--soft)}
 .site-head .mobile-menu svg {width:21px;height:21px}
-.site-head .dropmenu {width:min(258px,calc(100vw - 28px));overflow-y:auto;max-height:calc(100dvh - 90px)}
-.site-head .dropmenu svg {color:var(--muted)}
-.site-head .dropmenu .menu-register {color:var(--brand);font-weight:600}
-.site-head .dropmenu button {font-weight:500}
-.site-head .dropmenu>* {min-height:44px}
 .site-head~.content {min-height:calc(100dvh - 64px)}
 .site-head~.content>.notice,.site-head~.content>.feedback-error {margin-bottom:var(--space-4)}
 .auth-context {text-align:center;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
@@ -33,12 +25,6 @@
 .next-step.solved {background:var(--positive-soft);color:var(--positive)}
 .next-step .btn {border-color:transparent;color:inherit}
 .next-step .btn:hover {background:#ffffffaa;text-decoration:underline}
-@media(min-width:761px) {
-  .site-head .menu-register {display:none}
-}
-@media(min-width:981px) {
-  .site-head .identity + .mobile-menu {display:none}
-}
 @media(min-width:981px) and (max-width:1170px) {
   .site-head .top,.site-head .topnav {gap:12px}
   .site-head .tools-row {gap:8px}
@@ -49,7 +35,6 @@
 @media(max-width:980px) {
   .site-head {--head-height:56px}
   .site-head .top {gap:8px}
-  .site-head .dropmenu {max-height:calc(100dvh - 140px)}
   .site-head .tools-row {gap:10px}
   .site-head .mobile-menu {width:40px;border-color:var(--line)}
   .site-head .brand img {width:34px;height:34px}
@@ -69,7 +54,18 @@
   .site-head~.content {min-height:calc(100dvh - 56px);padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 }
 @media(max-height:460px) {
-  .site-head .dropmenu {max-height:calc(100dvh - 72px)}
   .mobile-dock {display:none}
   .mobile-dock~.site-footer {padding-bottom:0}
 }
+
+.dropmenu {
+  width:min(258px,calc(100vw - 24px));padding:6px;overscroll-behavior:contain;
+  max-height:min(75dvh,var(--radix-dropdown-menu-content-available-height));box-shadow:var(--shadow-float)
+}
+.dropmenu [role^=menuitem] {min-height:40px;gap:10px;font-size:var(--label);font-weight:500;cursor:pointer}
+.dropmenu [role=menuitem] {padding-inline:12px}
+.dropmenu [role=menuitem] svg {width:16px;height:16px;color:var(--muted)}
+.dropmenu [aria-current=page] {color:var(--brand);font-weight:600}
+.dropmenu [data-highlighted] {color:var(--brand);background:var(--brand-soft)}
+.dropmenu [data-slot=dropdown-menu-separator] {margin:4px;background:var(--line)}
+@media(max-width:980px) {.dropmenu [role^=menuitem] {min-height:44px}}

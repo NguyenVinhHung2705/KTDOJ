@@ -45,9 +45,9 @@ export default function TraceStudio({data,player:p,input,code,active,busy,failur
     if(!active)return
     function key(e:KeyboardEvent){
       if(e.key==='Escape'){teach(false);maximize(false);return}
-      if(question||e.altKey||e.ctrlKey||e.metaKey||(e.target as Element)?.closest('input,textarea,select,[contenteditable=true]'))return
+      if(e.defaultPrevented||question||e.altKey||e.ctrlKey||e.metaKey||(e.target as Element)?.closest('input,textarea,select,[contenteditable=true]'))return
       if(e.key===' ' && (e.target as Element)?.closest('button,summary'))return
-      if((e.target as Element)?.closest('[role=separator]'))return
+      if((e.target as Element)?.closest('[role=separator],[role=slider],[role=tablist],[role=menu]'))return
       if(e.key===' ')p.toggle()
       else if(e.key==='ArrowLeft'||e.key==='ArrowRight')p.seek(p.at+(e.key==='ArrowLeft'?-1:1))
       else return
@@ -72,8 +72,8 @@ export default function TraceStudio({data,player:p,input,code,active,busy,failur
   return <div ref={panel} className="tv-studio" data-full={full} data-teach={teaching}>
     <header className="tv-tools">
       {!teaching&&<div className="vz-switch">
-        <UiButton variant="embedded" size="embedded" aria-pressed={!debug} onClick={()=>setDebug(false)}><Shapes/>Mô phỏng</UiButton>
-        <UiButton variant="embedded" size="embedded" aria-pressed={debug} disabled={!!question} onClick={()=>setDebug(true)}><Bug/>Debug</UiButton>
+        <UiButton variant="option" size="fit" aria-pressed={!debug} onClick={()=>setDebug(false)}><Shapes/>Mô phỏng</UiButton>
+        <UiButton variant="option" size="fit" aria-pressed={debug} disabled={!!question} onClick={()=>setDebug(true)}><Bug/>Debug</UiButton>
       </div>}
       {!debug&&<>
         <UiButton variant="outline" size="default" className="btn" aria-pressed={teaching} onClick={()=>teach(!teaching)}><Presentation/>{teaching?'Hiện mã':'Giảng dạy'}</UiButton>
@@ -124,7 +124,7 @@ export default function TraceStudio({data,player:p,input,code,active,busy,failur
             <UiButton variant="default" size="default" className="btn primary">Kiểm tra</UiButton></>}
           <UiButton variant="outline" size="default" type="button" className="btn" onClick={()=>reveal()}>Xem đáp án</UiButton>
         </form>:<>
-          {feedback&&<div role="status" className="tv-feedback"><UiButton variant="embedded" size="embedded" className="tv-link" onClick={()=>tell('')}>{feedback} ×</UiButton></div>}
+          {feedback&&<div role="status" className="tv-feedback"><UiButton variant="link" size="fit" className="tv-link" onClick={()=>tell('')}>{feedback} ×</UiButton></div>}
           <Controls player={p}/>
         </>}
         <div className="tv-center tv-help">Space phát / dừng · ← → chuyển bước · Chọn biến để xem lịch sử</div>
